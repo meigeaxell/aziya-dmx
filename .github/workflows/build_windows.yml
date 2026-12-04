@@ -20,8 +20,8 @@ jobs:
           architecture: "x86"
       - run: pip install pyinstaller
       - run: |
-          pyinstaller --onefile tools/probe_dashard.py --name probe_dashard
-          pyinstaller --onefile --noconsole tools/dashard_worker.py --name dashard_worker
+          pyinstaller --onefile --paths . tools/probe_dashard.py --name probe_dashard
+          pyinstaller --onefile --noconsole --paths . tools/dashard_worker.py --name dashard_worker
       - uses: actions/upload-artifact@v4
         with:
           name: x86-helpers
@@ -39,7 +39,7 @@ jobs:
           python-version: "3.11"
           architecture: "x64"
       - run: pip install -r requirements.txt pyinstaller
-      - run: pyinstaller --noconfirm --noconsole --add-data "config;config" main.py --name DMXCanvas
+      - run: pyinstaller --noconfirm --noconsole --paths . --add-data "config;config" main.py --name DMXCanvas
       - uses: actions/download-artifact@v4
         with:
           name: x86-helpers
