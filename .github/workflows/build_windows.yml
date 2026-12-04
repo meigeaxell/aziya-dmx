@@ -6,6 +6,9 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-x86-bridge:
     runs-on: windows-latest
@@ -47,3 +50,7 @@ jobs:
         with:
           name: DMXCanvas-Windows
           path: dist/DMXCanvas-Windows.zip
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/DMXCanvas-Windows.zip
