@@ -27,6 +27,8 @@ def main() -> int:
                 sock.sendto(b"PONG", addr)
             elif data == b"QUIT":
                 break
+            elif data.startswith(b"Art-Net\x00") and len(data) >= 20:
+                session.send(data[18 : 18 + 512])
             elif len(data) <= 512:
                 session.send(data)
     finally:
