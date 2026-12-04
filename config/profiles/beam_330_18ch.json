@@ -1,0 +1,42 @@
+{
+  "name": "Beam 18ch (KKKKKKKKKKKKKKKKK)",
+  "channel_count": 18,
+  "channels": {
+    "pan": 1,
+    "tilt": 2,
+    "pan_fine": 3,
+    "tilt_fine": 4,
+    "speed": 5,
+    "shutter": 7,
+    "dimmer": 8,
+    "color": 9,
+    "gobo": 11,
+    "prism": 13,
+    "focus": 14
+  },
+  "shutter_open": 255,
+  "defaults": {
+    "11": 3,
+    "14": 127,
+    "16": 15,
+    "17": 63
+  },
+  "lamp": {
+    "channel": 18,
+    "on": 200,
+    "off": 153,
+    "reset": 240,
+    "idle": 0,
+    "hold_s": 5.0
+  },
+  "colors": {
+    "white": 3,
+    "red": 11,
+    "orange": 19,
+    "yellow": 27,
+    "green": 35,
+    "blue": 43,
+    "magenta": 51,
+    "cyan": 67
+  }
+}

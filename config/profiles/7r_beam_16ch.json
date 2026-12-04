@@ -1,0 +1,43 @@
+{
+  "name": "7R Beam (Sunlite _varied 16ch)",
+  "channel_count": 16,
+  "channels": {
+    "pan": 1,
+    "tilt": 2,
+    "pan_fine": 3,
+    "tilt_fine": 4,
+    "speed": 5,
+    "shutter": 7,
+    "dimmer": 8,
+    "color": 9,
+    "gobo": 11,
+    "focus": 13,
+    "prism": 14
+  },
+  "shutter_open": 247,
+  "defaults": {
+    "11": 3,
+    "13": 127,
+    "14": 15,
+    "15": 63,
+    "16": 49
+  },
+  "lamp": {
+    "channel": 16,
+    "on": 202,
+    "off": 102,
+    "reset": 240,
+    "idle": 49,
+    "hold_s": 5.0
+  },
+  "colors": {
+    "white": 3,
+    "red": 11,
+    "orange": 19,
+    "cyan": 27,
+    "green": 35,
+    "yellow": 43,
+    "magenta": 51,
+    "blue": 67
+  }
+}

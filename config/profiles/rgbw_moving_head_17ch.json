@@ -1,0 +1,25 @@
+{
+  "name": "RGBW Moving Head Wash (17ch)",
+  "channel_count": 17,
+  "channels": {
+    "pan": 1,
+    "tilt": 2,
+    "pan_fine": 3,
+    "tilt_fine": 4,
+    "speed": 5,
+    "dimmer": 6,
+    "shutter": 7,
+    "red": 8,
+    "green": 9,
+    "blue": 10,
+    "white": 11
+  },
+  "shutter_open": 127,
+  "defaults": {
+    "13": 63,
+    "15": 32,
+    "16": 64,
+    "17": 32
+  },
+  "colors": {}
+}

@@ -1,0 +1,108 @@
+from __future__ import annotations
+
+import argparse
+import math
+import sys
+import time
+from pathlib import Path
+
+from core.dmx_engine import DMXEngine
+from core.drivers.artnet_driver import ArtNetDriver
+from core.drivers.base import BaseDMXDriver
+from core.drivers.dashard_win32 import DasHardDriver
+from core.drivers.mock_driver import MockDriver
+from models.fixture import U16_CENTER, Fixture, FixtureProfile
+from models.venue import VenueConfig
+
+ROOT_DIR = Path(__file__).resolve().parent
+
+
+def resource_path(rel: str) -> Path:
+    base = Path(getattr(sys, "_MEIPASS", ROOT_DIR))
+    return base / rel
+
+
+def create_driver(kind: str, artnet_host: str, artnet_universe: int) -> BaseDMXDriver:
+    if kind == "auto":
+        kind = "dashard" if sys.platform == "win32" else "artnet"
+    if kind == "mock":
+        return MockDriver()
+    if kind == "artnet":
+        return ArtNetDriver(host=artnet_host, universe=artnet_universe)
+    if kind == "dashard":
+        return DasHardDriver()
+    raise ValueError(f"Unknown driver: {kind}")
+
+
+def start_engine_with_fallback(driver: BaseDMXDriver, artnet_host: str, universe: int) -> DMXEngine:
+    engine = DMXEngine(driver=driver)
+    try:
+        engine.start()
+        return engine
+    except (FileNotFoundError, RuntimeError) as exc:
+        if not isinstance(driver, DasHardDriver):
+            raise
+        print(f"[WARN] DasHard unavailable ({exc}); falling back to Art-Net {artnet_host}:6454")
+        fallback = DMXEngine(driver=ArtNetDriver(host=artnet_host, universe=universe))
+        fallback.start()
+        return fallback
+
+
+def run_demo(engine: DMXEngine, seconds: float) -> None:
+    profile = FixtureProfile.from_json(resource_path("config/profiles/generic_beam_16ch.json"))
+    left = Fixture("head_1", "Beam Left", profile, start_address=1, group="left")
+    right = Fixture("head_2", "Beam Right", profile, start_address=17, group="right", invert_pan=True)
+    for fx in (left, right):
+        fx.dimmer = 255
+        fx.set_color_name("cyan")
+        engine.add_fixture(fx)
+
+    print(f"DMXEngine started at {engine.fps:.0f} Hz via {engine.driver.__class__.__name__} ({seconds:.1f}s demo)")
+    t0 = time.monotonic()
+    try:
+        while time.monotonic() - t0 < seconds:
+            t = time.monotonic() - t0
+            pan = int(U16_CENTER + math.sin(t * 2.0) * 16000)
+            tilt = int(U16_CENTER + math.cos(t * 2.0) * 10000)
+            left.set_aim_u16(pan, tilt)
+            right.set_aim_u16(pan, tilt)
+            time.sleep(0.025)
+    finally:
+        engine.stop()
+        print("DMXEngine stopped cleanly.")
+
+
+def run_gui(engine: DMXEngine, venue_file: Path) -> int:
+    from PySide6.QtWidgets import QApplication
+    from ui.main_window import MainWindow
+
+    venue = VenueConfig.load(venue_file) if venue_file.is_file() else VenueConfig()
+    profiles_dir = resource_path("config/profiles")
+    app = QApplication(sys.argv)
+    win = MainWindow(engine=engine, venue=venue, venue_path=venue_file, profiles_dir=profiles_dir)
+    win.show()
+    try:
+        return app.exec()
+    finally:
+        engine.stop()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="2D DMX Canvas Controller")
+    parser.add_argument("--driver", choices=("auto", "mock", "artnet", "dashard"), default="auto")
+    parser.add_argument("--artnet-host", default="127.0.0.1")
+    parser.add_argument("--universe", type=int, default=0)
+    parser.add_argument("--venue", default=str(ROOT_DIR / "config/venue.json"), help="Path to venue.json")
+    parser.add_argument("--demo", type=float, default=0.0, help="Run headless motion demo for N seconds instead of GUI")
+    args = parser.parse_args()
+
+    driver = create_driver(args.driver, args.artnet_host, args.universe)
+    engine = start_engine_with_fallback(driver, args.artnet_host, args.universe)
+    if args.demo > 0:
+        run_demo(engine, args.demo)
+        return 0
+    return run_gui(engine, Path(args.venue))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

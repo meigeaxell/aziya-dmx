@@ -1,0 +1,26 @@
+{
+  "name": "Generic Beam 7R (16ch)",
+  "channel_count": 16,
+  "channels": {
+    "pan": 1,
+    "pan_fine": 2,
+    "tilt": 3,
+    "tilt_fine": 4,
+    "speed": 5,
+    "dimmer": 6,
+    "shutter": 7,
+    "color": 8,
+    "gobo": 9
+  },
+  "shutter_open": 255,
+  "colors": {
+    "white": 0,
+    "red": 15,
+    "orange": 30,
+    "yellow": 45,
+    "green": 60,
+    "blue": 75,
+    "magenta": 90,
+    "cyan": 105
+  }
+}

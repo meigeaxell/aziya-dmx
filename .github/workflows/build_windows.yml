@@ -1,0 +1,49 @@
+name: Build Windows Bundle
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build-x86-bridge:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          architecture: "x86"
+      - run: pip install pyinstaller
+      - run: |
+          pyinstaller --onefile tools/probe_dashard.py --name probe_dashard
+          pyinstaller --onefile --noconsole tools/dashard_worker.py --name dashard_worker
+      - uses: actions/upload-artifact@v4
+        with:
+          name: x86-helpers
+          path: |
+            dist/probe_dashard.exe
+            dist/dashard_worker.exe
+
+  build-app:
+    needs: build-x86-bridge
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          architecture: "x64"
+      - run: pip install -r requirements.txt pyinstaller
+      - run: pyinstaller --noconfirm --noconsole --add-data "config;config" main.py --name DMXCanvas
+      - uses: actions/download-artifact@v4
+        with:
+          name: x86-helpers
+          path: dist/DMXCanvas
+      - shell: pwsh
+        run: Compress-Archive -Path dist/DMXCanvas/* -DestinationPath dist/DMXCanvas-Windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DMXCanvas-Windows
+          path: dist/DMXCanvas-Windows.zip

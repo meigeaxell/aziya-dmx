@@ -1,0 +1,38 @@
+{
+  "name": "Beam 250 (18ch 8-bit XY)",
+  "channel_count": 18,
+  "channels": {
+    "pan": 1,
+    "tilt": 2,
+    "shutter": 7,
+    "dimmer": 8,
+    "color": 9,
+    "gobo": 12,
+    "focus": 14,
+    "prism": 15
+  },
+  "shutter_open": 231,
+  "defaults": {
+    "3": 127,
+    "4": 127,
+    "12": 2
+  },
+  "lamp": {
+    "channel": 18,
+    "on": 202,
+    "off": 102,
+    "reset": 240,
+    "idle": 0,
+    "hold_s": 5.0
+  },
+  "colors": {
+    "white": 1,
+    "red": 12,
+    "orange": 22,
+    "yellow": 41,
+    "green": 51,
+    "blue": 60,
+    "cyan": 70,
+    "magenta": 80
+  }
+}
