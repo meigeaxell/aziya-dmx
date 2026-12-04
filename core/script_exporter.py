@@ -161,7 +161,7 @@ def open_output(driver: str, host: str, universe: int):
     if driver in ("auto", "dashard") and sys.platform == "win32":
         here = Path(__file__).resolve().parent
         for root in (Path.cwd(), here):
-            for name in ("DasHard.dll", "DasHard2006.dll", "_DasHard2006.dll"):
+            for name in ("DasHard2006.dll", "_DasHard2006.dll", "DasHard.dll"):
                 p = root / name
                 if p.is_file():
                     try:
@@ -349,7 +349,7 @@ def export_standalone_script(
         if cal.mode == "homography":
             h = compute_homography_matrix(cal.p00, cal.p10, cal.p01, cal.p11)
             if h is not None:
-                h_mat = [[float(v) for v in row] for row in h.tolist()]
+                h_mat = [[float(v) for v in row] for row in h]
         packed_fixtures.append(
             {
                 "id": pl.id,

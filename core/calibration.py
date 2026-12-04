@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-import numpy as np
-
 from models.fixture import U16_MAX
 
 CORNER_KEYS = ("p00", "p10", "p01", "p11")
@@ -12,6 +10,28 @@ CORNER_KEYS = ("p00", "p10", "p01", "p11")
 def _clamp_u16(val: float) -> int:
     iv = round(val)
     return 0 if iv < 0 else U16_MAX if iv > U16_MAX else iv
+
+
+def _solve_linear_8x8(a: list[list[float]], b: list[float]) -> list[float] | None:
+    """Gaussian elimination with partial pivoting (zero external C/AVX dependencies)."""
+    n = len(b)
+    m = [row[:] + [b[i]] for i, row in enumerate(a)]
+    for col in range(n):
+        pivot = max(range(col, n), key=lambda r: abs(m[r][col]))
+        if abs(m[pivot][col]) < 1e-12:
+            return None
+        m[col], m[pivot] = m[pivot], m[col]
+        piv_val = m[col][col]
+        for r in range(col + 1, n):
+            factor = m[r][col] / piv_val
+            if factor != 0.0:
+                for c in range(col, n + 1):
+                    m[r][c] -= factor * m[col][c]
+    x = [0.0] * n
+    for i in range(n - 1, -1, -1):
+        s = m[i][n] - sum(m[i][j] * x[j] for j in range(i + 1, n))
+        x[i] = s / m[i][i]
+    return x
 
 
 @dataclass
@@ -82,24 +102,24 @@ def compute_homography_matrix(
     p10: tuple[int, int],
     p01: tuple[int, int],
     p11: tuple[int, int],
-) -> np.ndarray | None:
+) -> list[list[float]] | None:
     src = ((0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0))
     dst = (p00, p10, p01, p11)
-    a = np.zeros((8, 8), dtype=np.float64)
-    b = np.zeros(8, dtype=np.float64)
-    for i, ((u, v), (x, y)) in enumerate(zip(src, dst)):
-        r0 = i * 2
-        r1 = r0 + 1
-        a[r0] = [u, v, 1.0, 0.0, 0.0, 0.0, -u * x, -v * x]
-        b[r0] = x
-        a[r1] = [0.0, 0.0, 0.0, u, v, 1.0, -u * y, -v * y]
-        b[r1] = y
-    try:
-        h8 = np.linalg.solve(a, b)
-    except np.linalg.LinAlgError:
+    a: list[list[float]] = []
+    b: list[float] = []
+    for (u, v), (x, y) in zip(src, dst):
+        a.append([u, v, 1.0, 0.0, 0.0, 0.0, -u * x, -v * x])
+        b.append(float(x))
+        a.append([0.0, 0.0, 0.0, u, v, 1.0, -u * y, -v * y])
+        b.append(float(y))
+    h8 = _solve_linear_8x8(a, b)
+    if h8 is None:
         return None
-    h = np.append(h8, 1.0).reshape((3, 3))
-    return h
+    return [
+        [h8[0], h8[1], h8[2]],
+        [h8[3], h8[4], h8[5]],
+        [h8[6], h8[7], 1.0],
+    ]
 
 
 def homography_uv_to_dmx(
@@ -113,7 +133,9 @@ def homography_uv_to_dmx(
     h = compute_homography_matrix(p00, p10, p01, p11)
     if h is None:
         return None
-    vec = h @ np.array([u, v, 1.0], dtype=np.float64)
-    if abs(vec[2]) < 1e-9:
+    den = h[2][0] * u + h[2][1] * v + h[2][2]
+    if abs(den) < 1e-9:
         return None
-    return (_clamp_u16(vec[0] / vec[2]), _clamp_u16(vec[1] / vec[2]))
+    pan = (h[0][0] * u + h[0][1] * v + h[0][2]) / den
+    tilt = (h[1][0] * u + h[1][1] * v + h[1][2]) / den
+    return (_clamp_u16(pan), _clamp_u16(tilt))

@@ -8,4 +8,7 @@ venv/
 *.dll
 SiudiDriver*
 *.pcapng
+current/
+*.png
+*.jpg
 !config/**

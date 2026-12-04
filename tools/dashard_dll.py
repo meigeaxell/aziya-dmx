@@ -13,7 +13,7 @@ DHC_VERSION = 9
 DHC_INIT = 33
 DHC_EXIT = 34
 
-CANDIDATE_DLLS = ("DasHard.dll", "DasHard2006.dll", "_DasHard2006.dll")
+CANDIDATE_DLLS = ("DasHard2006.dll", "_DasHard2006.dll", "DasHard.dll")
 ENTRY_SYMBOLS = ("DasUsbCommand", "DasHardCommand", "HardDllCommand")
 
 
