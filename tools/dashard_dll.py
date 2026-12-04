@@ -5,6 +5,15 @@ import struct
 import sys
 from pathlib import Path
 
+# DasHard2006.dll (DasUsbCommand) command IDs
+USB_INIT = 1
+USB_EXIT = 2
+USB_OPEN = 3
+USB_CLOSE = 4
+USB_DMXOUTOFF = 5
+USB_DMXOUT = 6
+
+# Legacy DasHard.dll (DasHardCommand) command IDs
 DHC_OPEN = 1
 DHC_CLOSE = 2
 DHC_DMXOUTOFF = 3
@@ -106,35 +115,44 @@ class DasHardSession:
         fn.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_ubyte)]
         fn.restype = ctypes.c_int
         self._cmd = fn
+        self._use_2006 = symbol_name == "DasUsbCommand"
 
-        init_rc = fn(DHC_INIT, 0, None)
-        version = fn(DHC_VERSION, 0, None)
+        c_init = USB_INIT if self._use_2006 else DHC_INIT
+        c_open = USB_OPEN if self._use_2006 else DHC_OPEN
+        c_exit = USB_EXIT if self._use_2006 else DHC_EXIT
+
+        init_rc = fn(c_init, 0, None)
+        version = fn(DHC_VERSION, 0, None) if not self._use_2006 else init_rc
 
         for idx in range(10):
             offset = idx * 100
-            rc = fn(offset + DHC_OPEN, 0, None)
+            rc = fn(offset + c_open, 0, None)
             if rc > 0:
                 self._offset = offset
                 self._opened = True
                 return {"symbol": symbol_name, "init_rc": init_rc, "version": version, "handle": rc, "unit": idx}
 
-        fn(DHC_EXIT, 0, None)
+        fn(c_exit, 0, None)
         raise RuntimeError(
             f"{self.dll_path.name} loaded ({symbol_name}, init={init_rc}), but DHC_OPEN returned <= 0. "
-            "Check that SIUDI-7B is plugged in and SunliteSuite2.exe / HardwareManager.exe are closed."
+            "Check that SIUDI-7B is plugged in, DLL supports SIUDI-7B (2016+), and SunliteSuite2.exe is closed."
         )
 
     def send(self, frame: bytes | bytearray) -> int:
         if not self._opened or self._cmd is None:
             raise RuntimeError("DasHardSession is not open")
         ctypes.memmove(self._buf, bytes(frame[:512]).ljust(512, b"\x00"), 512)
-        return int(self._cmd(self._offset + DHC_DMXOUT, 512, self._buf))
+        c_out = USB_DMXOUT if getattr(self, "_use_2006", False) else DHC_DMXOUT
+        return int(self._cmd(self._offset + c_out, 512, self._buf))
 
     def close(self) -> None:
         if self._cmd is not None:
+            c_off = USB_DMXOUTOFF if getattr(self, "_use_2006", False) else DHC_DMXOUTOFF
+            c_close = USB_CLOSE if getattr(self, "_use_2006", False) else DHC_CLOSE
+            c_exit = USB_EXIT if getattr(self, "_use_2006", False) else DHC_EXIT
             if self._opened:
-                self._cmd(self._offset + DHC_DMXOUTOFF, 0, None)
-                self._cmd(self._offset + DHC_CLOSE, 0, None)
+                self._cmd(self._offset + c_off, 0, None)
+                self._cmd(self._offset + c_close, 0, None)
                 self._opened = False
-            self._cmd(DHC_EXIT, 0, None)
+            self._cmd(c_exit, 0, None)
             self._cmd = None
