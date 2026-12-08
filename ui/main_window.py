@@ -1635,8 +1635,53 @@ class MainWindow(QMainWindow):
             self._motion_tracks = kept
         self._sync_active_paths_overlay()
         self.cue_player.trigger(cue, self.venue, self.canvas.stage_scene.fixtures_map, time.monotonic(), only_ids=only_ids)
+        self._reapply_live_pad_overrides(only_ids)
         scope = f" ({len(only_ids)} выд.)" if only_ids else ""
         self._update_status(f"Запущена сцена «{cue.name}»{scope} (fade={cue.fade_time:.1f}s)")
+
+    def _reapply_live_pad_overrides(self, only_ids: set[str] | None = None) -> None:
+        """Keep operator-toggled Flash/Shutter, Gobo, Prism, and Laser active across scene switches."""
+        targets = [
+            pl for pl in self.venue.fixtures if only_ids is None or pl.id in only_ids
+        ]
+        fxs = [
+            self.canvas.stage_scene.fixtures_map[pl.id]
+            for pl in targets
+            if pl.id in self.canvas.stage_scene.fixtures_map
+        ]
+        if hasattr(self, "shutter_toggle_btn") and not self.shutter_toggle_btn.isChecked():
+            for fx in fxs:
+                fx.set_shutter_closed()
+        elif hasattr(self, "strobe_slider") and self.strobe_slider.value() > 0:
+            pct = self.strobe_slider.value()
+            for fx in fxs:
+                fx.set_strobe_percent(pct)
+
+        gobo_preset_map = {10: "gobo1", 24: "gobo2", 38: "gobo3", 52: "gobo4", 191: "rotate"}
+        active_gobo = next((v for v, b in getattr(self, "_gobo_toggle_btns", []) if b.isChecked()), None)
+        if active_gobo is not None:
+            preset = gobo_preset_map.get(active_gobo, "gobo1")
+            for fx in fxs:
+                fx.set_gobo_preset(preset)
+        elif hasattr(self, "gobo_spin") and self.gobo_spin.value() >= 0:
+            gv = self.gobo_spin.value()
+            for fx in fxs:
+                fx._drop_extra_roles("gobo")
+                fx.gobo = gv
+
+        active_prism = next((v for v, b in getattr(self, "_prism_toggle_btns", []) if b.isChecked()), None)
+        if active_prism is not None:
+            mode = "spin" if active_prism >= 190 else "on"
+            for fx in fxs:
+                fx.set_prism_mode(mode)
+        elif hasattr(self, "prism_spin") and self.prism_spin.value() >= 0:
+            pv = self.prism_spin.value()
+            for fx in fxs:
+                fx._drop_extra_roles("prism")
+                fx.prism = pv
+
+        if hasattr(self, "laser_circle_btn") and self.laser_circle_btn.isChecked():
+            self._on_laser_circle_toggled(True)
 
     def _delete_cue(self) -> None:
         row = self.cue_list.currentRow()
@@ -1800,7 +1845,9 @@ class MainWindow(QMainWindow):
         else:
             fx.clear_raw_override()
             fx.dimmer = 0
+            fx.shutter = fx.profile.shutter_closed
             fx.rgbw = (0, 0, 0, 0)
+            fx.set_aim_u16(0.0, 0.0, snap=True)
             self._update_status("Лазер: Синий круг ВЫКЛ.")
 
     def _on_shutter_open(self) -> None:

@@ -291,6 +291,20 @@ class VenueAndUITests(unittest.TestCase):
             engine.tick(now=20.0)
             self.assertEqual(mock.last_frame[160 + 5], 0)
             self.assertEqual(mock.last_frame[160 + 7], 0)
+            self.assertEqual((mock.last_frame[160 + 0], mock.last_frame[160 + 1]), (0, 0))
+
+            # 6. Switching scenes preserves active FLASH, Gobo, Prism, and Laser toggle
+            win.flash_btn.setChecked(True)
+            win._gobo_toggle_btns[0][1].click()
+            win._prism_toggle_btns[1][1].click()
+            win.laser_circle_btn.setChecked(True)
+            win._trigger_cue_index(0)  # SL: wals + 1 + wals2
+            win._on_frame_tick()
+            engine.tick(now=21.0)
+            self.assertEqual(mock.last_frame[0 + 6], 240)
+            self.assertEqual(mock.last_frame[0 + 10], 10)
+            self.assertEqual((mock.last_frame[0 + 13], mock.last_frame[0 + 14]), (143, 193))
+            self.assertEqual([mock.last_frame[160 + i] for i in range(10)], [242, 48, 0, 10, 0, 0, 43, 85, 127, 20])
 
             win.close()
         mock.close()
