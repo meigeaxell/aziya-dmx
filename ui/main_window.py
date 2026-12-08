@@ -721,10 +721,22 @@ class MainWindow(QMainWindow):
         self.flash_btn.toggled.connect(self._on_flash_toggled)
         self._register_hotkey_button(self.flash_btn, "flash", "⚡ FLASH")
 
+        self.laser_circle_btn = QPushButton("🔵 Лазер: Синий круг")
+        self.laser_circle_btn.setMinimumHeight(44)
+        self.laser_circle_btn.setCheckable(True)
+        self.laser_circle_btn.setStyleSheet(
+            "QPushButton { background: #262b36; color: #5ac8fa; font-weight: bold; }"
+            "QPushButton:checked { background: #0a84ff; color: white; }"
+        )
+        self.laser_circle_btn.setToolTip("Вкл/Выкл синий круг лазера в центре танцпола (Ctrl+клик — клавиша)")
+        self.laser_circle_btn.toggled.connect(self._on_laser_circle_toggled)
+        self._register_hotkey_button(self.laser_circle_btn, "laser_circle", "🔵 Лазер: Синий круг")
+
         core_row.addWidget(self.init_btn)
         core_row.addWidget(self.shutter_toggle_btn)
         core_row.addWidget(self.flash_btn)
         pad_vbox.addLayout(core_row)
+        pad_vbox.addWidget(self.laser_circle_btn)
 
         # 2. Dimmer bar
         dim_box = QGroupBox("Диммер")
@@ -962,7 +974,10 @@ class MainWindow(QMainWindow):
 
         labels: list[tuple[str | None, str]] = [(None, "ALL (Все пушки)")]
         active_profs = [
-            f for f in profs if not self.venue.fixtures or any(pl.profile_file == f for pl in self.venue.fixtures)
+            f
+            for f in profs
+            if f != "rgbw_moving_head_17ch.json"
+            and (not self.venue.fixtures or any(pl.profile_file == f for pl in self.venue.fixtures))
         ]
         for fname in active_profs:
             label = fname.removesuffix(".json")
@@ -1768,6 +1783,25 @@ class MainWindow(QMainWindow):
         pct = 100 if active else 0
         self.strobe_slider.setValue(pct)
         self._update_status("FLASH (мигание) ВКЛ." if active else "FLASH (мигание) ВЫКЛ.")
+
+    def _on_laser_circle_toggled(self, active: bool) -> None:
+        fx = self.canvas.stage_scene.fixtures_map.get("rgbw_1")
+        if fx is None:
+            return
+        if active:
+            fx.raw_wire_mode = True
+            fx.blanked = False
+            fx.dimmer = 255
+            fx.shutter = None
+            fx.rgbw = (255, 255, 255, 0)
+            fx.extra_channels = {5: 0, 6: 0, 7: 43, 8: 85, 9: 127, 10: 20, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0}
+            fx.set_aim_u16(0.945327 * U16_MAX, 0.187655 * U16_MAX, snap=True)
+            self._update_status("Лазер: Синий круг (центр) ВКЛ.")
+        else:
+            fx.clear_raw_override()
+            fx.dimmer = 0
+            fx.rgbw = (0, 0, 0, 0)
+            self._update_status("Лазер: Синий круг ВЫКЛ.")
 
     def _on_shutter_open(self) -> None:
         if hasattr(self, "flash_btn"):

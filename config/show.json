@@ -11121,34 +11121,6 @@
           "prism": null,
           "focus": null,
           "speed": 0
-        },
-        "rgbw_1": {
-          "u": 0.945327,
-          "v": 0.187655,
-          "dimmer": 255,
-          "color_name": "white",
-          "beam_hex": "#ffffff",
-          "shutter": null,
-          "gobo": null,
-          "prism": null,
-          "focus": null,
-          "speed": 0,
-          "raw_dmx": true,
-          "extra_channels": {
-            "5": 0,
-            "6": 0,
-            "7": 43,
-            "8": 85,
-            "9": 127,
-            "10": 20,
-            "11": 0,
-            "12": 0,
-            "13": 0,
-            "14": 0,
-            "15": 0,
-            "16": 0,
-            "17": 0
-          }
         }
       },
       "points": [],

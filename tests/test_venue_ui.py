@@ -282,6 +282,16 @@ class VenueAndUITests(unittest.TestCase):
             self.assertEqual((mock.last_frame[235 + 15], mock.last_frame[235 + 16]), (15, 63))
             self.assertEqual((mock.last_frame[400 + 15], mock.last_frame[400 + 16]), (0, 0))
 
+            # 5. Laser is hidden from profile bar & right-side toggle switches blue circle ON/OFF
+            self.assertNotIn("rgbw_moving_head_17ch.json", [f for f, _b in win.sunlite_profile_buttons])
+            win.laser_circle_btn.click()
+            engine.tick(now=19.0)
+            self.assertEqual([mock.last_frame[160 + i] for i in range(10)], [242, 48, 0, 10, 0, 0, 43, 85, 127, 20])
+            win.laser_circle_btn.click()
+            engine.tick(now=20.0)
+            self.assertEqual(mock.last_frame[160 + 5], 0)
+            self.assertEqual(mock.last_frame[160 + 7], 0)
+
             win.close()
         mock.close()
 
