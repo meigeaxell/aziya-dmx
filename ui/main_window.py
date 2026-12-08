@@ -77,6 +77,7 @@ class MainWindow(QMainWindow):
         self._last_spot_uv: PointUV = (0.5, 0.5)
         self._lamp_pulse_until = 0.0
         self._lamp_pulse_label = ""
+        self._active_color: tuple[str, str] | None = None
         self._cue_shortcut_actions: list[QAction] = []
         self._hotkey_buttons: dict[str, tuple[QPushButton, str]] = {}
         self._button_hotkeys: dict[str, str] = self._load_button_hotkeys()
@@ -1682,6 +1683,18 @@ class MainWindow(QMainWindow):
 
         if hasattr(self, "laser_circle_btn") and self.laser_circle_btn.isChecked():
             self._on_laser_circle_toggled(True)
+        if self._active_color is not None:
+            cname, hex_code = self._active_color
+            for pl in targets:
+                if pl.id == "rgbw_1":
+                    continue
+                pl.beam_hex = hex_code
+                fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
+                if fx is not None:
+                    try:
+                        fx.set_color_name(cname)
+                    except KeyError:
+                        pass
 
     def _delete_cue(self) -> None:
         row = self.cue_list.currentRow()
@@ -1796,12 +1809,25 @@ class MainWindow(QMainWindow):
                 b.setText("Затвор: ОТКРЫТ")
                 b.blockSignals(False)
         self._update_hotkey_button_label("shutter")
+        for sl in (getattr(self, "dimmer_slider", None), getattr(self, "sc_dimmer_slider", None)):
+            if sl is not None:
+                sl.blockSignals(True)
+                sl.setValue(0)
+                sl.blockSignals(False)
+        self._active_color = None
+        if hasattr(self, "laser_circle_btn"):
+            self.laser_circle_btn.blockSignals(True)
+            self.laser_circle_btn.setChecked(False)
+            self.laser_circle_btn.blockSignals(False)
         for sp in (getattr(self, "gobo_spin", None), getattr(self, "prism_spin", None)):
             if sp is not None:
                 sp.blockSignals(True)
                 sp.setValue(-1)
                 sp.blockSignals(False)
         for pl in self._target_placements():
+            if pl.id == "rgbw_1":
+                self._on_laser_circle_toggled(False)
+                continue
             pl.target_u = 0.5
             pl.target_v = 0.5
             pl.beam_hex = COLOR_HEX["white"]
@@ -1813,7 +1839,7 @@ class MainWindow(QMainWindow):
                     round(fx.current_pan), round(fx.current_tilt),
                 )
                 fx.set_aim_u16(pan, tilt)
-                fx.dimmer = 255
+                fx.dimmer = 0
                 fx.set_shutter_open()
                 fx.set_gobo_preset(None)
                 fx.set_prism_mode(None)
@@ -1822,7 +1848,7 @@ class MainWindow(QMainWindow):
                     fx.set_color_name("white")
                 except KeyError:
                     pass
-        self._update_status("INIT выполнен (центр, диммер 100%, затвор открыт, белый, без гобо/призмы).")
+        self._update_status("INIT выполнен (центр, диммер 0%, затвор открыт, белый, без гобо/призмы).")
 
     def _on_flash_toggled(self, active: bool) -> None:
         pct = 100 if active else 0
@@ -1851,10 +1877,17 @@ class MainWindow(QMainWindow):
             self._update_status("Лазер: Синий круг ВЫКЛ.")
 
     def _on_shutter_open(self) -> None:
-        if hasattr(self, "flash_btn"):
-            self.flash_btn.blockSignals(True)
-            self.flash_btn.setChecked(False)
-            self.flash_btn.blockSignals(False)
+        if hasattr(self, "flash_btn") and self.flash_btn.isChecked():
+            pct = 100
+            self.strobe_slider.blockSignals(True)
+            self.strobe_slider.setValue(pct)
+            self.strobe_slider.blockSignals(False)
+            for pl in self._target_placements():
+                fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
+                if fx is not None:
+                    fx.set_strobe_percent(pct)
+            self._update_status("Затвор открыт (FLASH активен).")
+            return
         self.strobe_slider.blockSignals(True)
         self.strobe_slider.setValue(0)
         self.strobe_slider.blockSignals(False)
@@ -1965,6 +1998,7 @@ class MainWindow(QMainWindow):
             self.driver_combo.blockSignals(False)
 
     def _on_color_clicked(self, color_name: str, hex_code: str) -> None:
+        self._active_color = (color_name, hex_code)
         for pl in self._target_placements():
             pl.beam_hex = hex_code
             fx = self.canvas.stage_scene.fixtures_map.get(pl.id)

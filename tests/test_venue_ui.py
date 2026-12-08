@@ -140,7 +140,7 @@ class VenueAndUITests(unittest.TestCase):
             win.canvas.select_fixture_id(win.venue.fixtures[0].id)
             win._on_dimmer_changed(100)
             self.assertEqual(win.canvas.stage_scene.fixtures_map[win.venue.fixtures[0].id].dimmer, 100)
-            self.assertEqual(win.canvas.stage_scene.fixtures_map[win.venue.fixtures[1].id].dimmer, 255)
+            self.assertEqual(win.canvas.stage_scene.fixtures_map[win.venue.fixtures[1].id].dimmer, 0)
             win.canvas.select_fixture_id(None)
 
             # Test motion keyframes playback in CuePlayer
@@ -293,7 +293,8 @@ class VenueAndUITests(unittest.TestCase):
             self.assertEqual(mock.last_frame[160 + 7], 0)
             self.assertEqual((mock.last_frame[160 + 0], mock.last_frame[160 + 1]), (0, 0))
 
-            # 6. Switching scenes preserves active FLASH, Gobo, Prism, and Laser toggle
+            # 6. Switching scenes preserves active FLASH, Color, Gobo, Prism, and Laser toggle
+            win._on_color_clicked("blue", "#0a84ff")
             win.flash_btn.setChecked(True)
             win._gobo_toggle_btns[0][1].click()
             win._prism_toggle_btns[1][1].click()
@@ -302,9 +303,21 @@ class VenueAndUITests(unittest.TestCase):
             win._on_frame_tick()
             engine.tick(now=21.0)
             self.assertEqual(mock.last_frame[0 + 6], 240)
+            self.assertEqual(mock.last_frame[0 + 8], 51)
             self.assertEqual(mock.last_frame[0 + 10], 10)
             self.assertEqual((mock.last_frame[0 + 13], mock.last_frame[0 + 14]), (143, 193))
             self.assertEqual([mock.last_frame[160 + i] for i in range(10)], [242, 48, 0, 10, 0, 0, 43, 85, 127, 20])
+
+            # 7. Closing & reopening shutter keeps FLASH active; INIT blacks out dimmer
+            win.shutter_toggle_btn.click()  # close
+            win.shutter_toggle_btn.click()  # open
+            self.assertTrue(win.flash_btn.isChecked())
+            engine.tick(now=22.0)
+            self.assertEqual(mock.last_frame[0 + 6], 240)
+            win._on_sunlite_init()
+            engine.tick(now=23.0)
+            self.assertEqual(mock.last_frame[0 + 7], 0)
+            self.assertEqual((mock.last_frame[160 + 0], mock.last_frame[160 + 1], mock.last_frame[160 + 5]), (0, 0, 0))
 
             win.close()
         mock.close()

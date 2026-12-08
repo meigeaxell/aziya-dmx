@@ -1,3 +1,8 @@
 {
-  "color:red": "z"
+  "color:red": "z",
+  "shutter": "f",
+  "flash": "t",
+  "laser_circle": "m",
+  "init": "q",
+  "prism:143": "y"
 }
