@@ -1,0 +1,10 @@
+Package: QtDemo
+Version: 1.0
+Section: base
+Priority: optional
+Architecture: all
+Depends: bash
+Maintainer: thibault@nicolaudie.com
+Description: QtDemo application
+ Here is a good example of how the devkits works
+Homepage: http://www.nicolaudie.com

@@ -1,0 +1,1 @@
+If you have linker error due to Microsoft compiler specific lib, have a look on this:

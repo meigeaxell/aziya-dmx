@@ -1,0 +1,129 @@
+{
+  "output": ".github/copilot-instructions.md",
+  "outputs": [
+    "copilot"
+  ],
+  "codexMaxBytes": null,
+  "claudeMaxLines": null,
+  "adapters": null,
+  "srcDirs": [
+  "core",
+  "models",
+  "ui",
+  "tools",
+  "config"
+],
+  "exclude": [
+    "node_modules",
+    ".git",
+    "dist",
+    "build",
+    "out",
+    "__pycache__",
+    ".next",
+    "coverage",
+    "target",
+    "vendor",
+    ".context",
+    "playwright-tmp",
+    "playwright-report",
+    "test-results",
+    ".turbo",
+    "storybook-static",
+    ".docusaurus",
+    ".venv",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    "Light_data",
+    "LsHardDevKit"
+  ],
+  "maxDepth": 6,
+  "maxSigsPerFile": 25,
+  "maxIndexSigsPerFile": 200,
+  "maxTokens": 6000,
+  "autoMaxTokens": true,
+  "coverageTarget": 0.8,
+  "modelContextLimit": 128000,
+  "models": {
+    "asOf": null,
+    "roster": [],
+    "prices": {},
+    "windows": {},
+    "cacheMin": {},
+    "charsPerToken": {},
+    "tiers": {}
+  },
+  "maxTokensHeadroom": 0.2,
+  "secretScan": true,
+  "monorepo": false,
+  "diffPriority": true,
+  "strategy": "index",
+  "hotCommits": 10,
+  "watchDebounce": 300,
+  "watchIncremental": true,
+  "watchSettleMs": 5000,
+  "routing": false,
+  "judge": {
+    "threshold": 0.25,
+    "learnBoostAbove": 0.75,
+    "learnPenalizeBelow": 0.4
+  },
+  "format": "default",
+  "cacheLayout": "stable-prefix",
+  "cacheTtl": "5m",
+  "tracking": false,
+  "sessionBudgetTokens": null,
+  "contextTtlDays": null,
+  "session": {
+    "retention": {
+      "days": 90,
+      "compact": "monthly"
+    },
+    "logQueries": "hashed",
+    "injectSummary": false,
+    "mcpCapture": false
+  },
+  "mcp": {
+    "autoRegister": true,
+    "tools": "locate"
+  },
+  "depMap": true,
+  "versionPins": true,
+  "terse": false,
+  "todos": true,
+  "changes": true,
+  "changesCommits": 10,
+  "testCoverage": false,
+  "testDirs": [
+    "tests",
+    "test",
+    "__tests__",
+    "spec"
+  ],
+  "sigCache": false,
+  "extractCache": true,
+  "impactRadius": false,
+  "retrieval": {
+    "topK": 10,
+    "recencyBoost": 1.5,
+    "callGraphBoost": false,
+    "centralityBlend": false,
+    "surfaceEnrichment": false,
+    "minedExpansions": false,
+    "callGraphBoost": true,
+    "centralityBlend": false,
+    "bodyWords": true
+  },
+  "exactness": {
+    "typescript": false,
+    "lsp": false,
+    "lspServers": {},
+    "scip": false
+  },
+  "impact": {
+    "depth": 3,
+    "includeSigs": true
+  }
+}

@@ -1,16 +1,20 @@
 from __future__ import annotations
 
+import json
+import re
 import time
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
+    QApplication,
     QCheckBox,
     QComboBox,
     QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
+    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QInputDialog,
@@ -21,9 +25,9 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
-    QScrollArea,
     QSlider,
     QSpinBox,
+    QTabWidget,
     QToolBar,
     QVBoxLayout,
     QWidget,
@@ -32,7 +36,9 @@ from PySide6.QtWidgets import (
 from core.dmx_engine import DMXEngine
 from core.drivers.artnet_driver import ArtNetDriver
 from core.drivers.dashard_win32 import DasHardDriver
+from core.drivers.lshard_driver import LsHardDriver
 from core.drivers.mock_driver import MockDriver
+from core.floor_calibration import append_calibration_log, plan_floor_trajectory
 from core.path_player import PointUV, evaluate_path_targets, fan_offsets
 from core.script_exporter import export_standalone_script
 from models.fixture import U16_MAX
@@ -60,15 +66,20 @@ class MainWindow(QMainWindow):
         self.venue_path = venue_path
         self.profiles_dir = profiles_dir
         self.show_path = show_path or (venue_path.parent / "show.json")
+        self.hotkeys_path = venue_path.parent / "hotkeys.json"
         self.show_book = ShowBook.load(self.show_path)
         self.cue_player = CuePlayer()
 
         self._syncing_inspector = False
         self._live_path: list[PointUV] = []
+        self._motion_tracks: list[dict[str, object]] = []
         self._path_t0 = time.monotonic()
         self._last_spot_uv: PointUV = (0.5, 0.5)
         self._lamp_pulse_until = 0.0
         self._lamp_pulse_label = ""
+        self._cue_shortcut_actions: list[QAction] = []
+        self._hotkey_buttons: dict[str, tuple[QPushButton, str]] = {}
+        self._button_hotkeys: dict[str, str] = self._load_button_hotkeys()
 
         self.setWindowTitle(f"2D DMX Canvas Controller — {venue.name}")
         self.resize(1420, 880)
@@ -95,81 +106,22 @@ class MainWindow(QMainWindow):
         return files or ["generic_beam_16ch.json"]
 
     def _build_toolbar(self) -> None:
-        tb = QToolBar("Main", self)
+        # Minimal live bar (always visible)
+        tb = QToolBar("Live", self)
         tb.setMovable(False)
         self.addToolBar(tb)
 
-        tb.addWidget(QLabel(" Инструмент: "))
-        self.tool_combo = QComboBox()
-        self.tool_combo.addItem("Расстановка (Setup)", "setup")
-        self.tool_combo.addItem("Указка (Follow Spot)", "spot")
-        self.tool_combo.addItem("Кисть траектории (Path)", "draw")
-        self.tool_combo.currentIndexChanged.connect(self._on_tool_changed)
-        tb.addWidget(self.tool_combo)
-
-        # Keep checkable alias for tests / quick toggle
-        self.mode_btn = QPushButton("Live")
-        self.mode_btn.setCheckable(True)
-        self.mode_btn.toggled.connect(lambda live: self.tool_combo.setCurrentIndex(1 if live else 0))
-        tb.addWidget(self.mode_btn)
-        tb.addSeparator()
-
-        tb.addWidget(QLabel(" Зал (м): "))
-        self.width_spin = QDoubleSpinBox()
-        self.width_spin.setRange(2.0, 100.0)
-        self.width_spin.setSingleStep(0.5)
-        self.width_spin.setValue(self.venue.width_m)
-        self.width_spin.valueChanged.connect(self._on_stage_size_changed)
-        tb.addWidget(self.width_spin)
-
-        tb.addWidget(QLabel("×"))
-        self.depth_spin = QDoubleSpinBox()
-        self.depth_spin.setRange(2.0, 100.0)
-        self.depth_spin.setSingleStep(0.5)
-        self.depth_spin.setValue(self.venue.depth_m)
-        self.depth_spin.valueChanged.connect(self._on_stage_size_changed)
-        tb.addWidget(self.depth_spin)
-
-        bg_btn = QPushButton("Фон...")
-        bg_btn.clicked.connect(self._choose_background)
-        tb.addWidget(bg_btn)
-
-        save_btn = QPushButton("Сохранить зал")
-        save_btn.clicked.connect(self._save_venue)
-        tb.addWidget(save_btn)
-
-        load_btn = QPushButton("Открыть зал...")
-        load_btn.clicked.connect(self._load_venue_dialog)
-        tb.addWidget(load_btn)
-        tb.addSeparator()
-
-        tb.addWidget(QLabel(" Группа: "))
-        self.group_combo = QComboBox()
-        self.group_combo.addItems(list(GROUPS))
-        tb.addWidget(self.group_combo)
-        tb.addSeparator()
-
-        tb.addWidget(QLabel(" Выход: "))
-        self.driver_combo = QComboBox()
-        self.driver_combo.addItems(["ArtNet", "DasHard", "Mock"])
-        cur_drv = self.engine.driver.__class__.__name__.replace("Driver", "")
-        if cur_drv in ("ArtNet", "DasHard", "Mock"):
-            self.driver_combo.setCurrentText(cur_drv)
-        self.driver_combo.currentTextChanged.connect(self._on_driver_selected)
-        tb.addWidget(self.driver_combo)
-
-        self.artnet_ip_edit = QLineEdit(getattr(self.engine.driver, "host", "127.0.0.1"))
-        self.artnet_ip_edit.setFixedWidth(105)
-        self.artnet_ip_edit.setToolTip("IP приёмника Art-Net (127.0.0.1 для QLC+ или IP сетевой ноды)")
-        self.artnet_ip_edit.editingFinished.connect(self._on_driver_selected)
-        tb.addWidget(self.artnet_ip_edit)
+        self.settings_btn = QPushButton("⚙ Настройки")
+        self.settings_btn.setCheckable(True)
+        self.settings_btn.setToolTip("Показать / скрыть настройки зала, ориентации и DMX-выхода")
+        tb.addWidget(self.settings_btn)
         tb.addSeparator()
 
         tb.addWidget(QLabel(" Master: "))
         self.master_slider = QSlider(Qt.Orientation.Horizontal)
         self.master_slider.setRange(0, 100)
         self.master_slider.setValue(100)
-        self.master_slider.setFixedWidth(100)
+        self.master_slider.setFixedWidth(120)
         self.master_slider.valueChanged.connect(self._on_master_changed)
         tb.addWidget(self.master_slider)
 
@@ -183,6 +135,60 @@ class MainWindow(QMainWindow):
         self.blackout_btn.toggled.connect(self._on_blackout_toggled)
         tb.addWidget(self.blackout_btn)
 
+        # Collapsible Settings toolbar (hidden by default so it never clutters live work)
+        self.addToolBarBreak()
+        stb = QToolBar("Настройки", self)
+        stb.setMovable(False)
+        self.addToolBar(stb)
+        self.settings_toolbar = stb
+
+        stb.addWidget(QLabel(" Зал (м): "))
+        self.width_spin = QDoubleSpinBox()
+        self.width_spin.setRange(2.0, 100.0)
+        self.width_spin.setSingleStep(0.5)
+        self.width_spin.setValue(self.venue.width_m)
+        self.width_spin.valueChanged.connect(self._on_stage_size_changed)
+        stb.addWidget(self.width_spin)
+
+        stb.addWidget(QLabel("×"))
+        self.depth_spin = QDoubleSpinBox()
+        self.depth_spin.setRange(2.0, 100.0)
+        self.depth_spin.setSingleStep(0.5)
+        self.depth_spin.setValue(self.venue.depth_m)
+        self.depth_spin.valueChanged.connect(self._on_stage_size_changed)
+        stb.addWidget(self.depth_spin)
+
+        bg_btn = QPushButton("Фон...")
+        bg_btn.clicked.connect(self._choose_background)
+        stb.addWidget(bg_btn)
+
+        save_btn = QPushButton("Сохранить зал")
+        save_btn.clicked.connect(self._save_venue)
+        stb.addWidget(save_btn)
+
+        load_btn = QPushButton("Открыть зал...")
+        load_btn.clicked.connect(self._load_venue_dialog)
+        stb.addWidget(load_btn)
+        stb.addSeparator()
+
+        stb.addWidget(QLabel(" Выход: "))
+        self.driver_combo = QComboBox()
+        self.driver_combo.addItems(["LsHard", "ArtNet", "DasHard", "Mock"])
+        cur_drv = self.engine.driver.__class__.__name__.replace("Driver", "")
+        if cur_drv in ("LsHard", "ArtNet", "DasHard", "Mock"):
+            self.driver_combo.setCurrentText(cur_drv)
+        self.driver_combo.currentTextChanged.connect(self._on_driver_selected)
+        stb.addWidget(self.driver_combo)
+
+        self.artnet_ip_edit = QLineEdit(getattr(self.engine.driver, "host", "127.0.0.1"))
+        self.artnet_ip_edit.setFixedWidth(105)
+        self.artnet_ip_edit.setToolTip("IP приёмника Art-Net (127.0.0.1 для QLC+ или IP сетевой ноды)")
+        self.artnet_ip_edit.editingFinished.connect(self._on_driver_selected)
+        stb.addWidget(self.artnet_ip_edit)
+
+        stb.setVisible(False)
+        self.settings_btn.toggled.connect(stb.setVisible)
+
     def _bind_shortcuts(self) -> None:
         b_act = QAction(self)
         b_act.setShortcut(QKeySequence("B"))
@@ -194,30 +200,211 @@ class MainWindow(QMainWindow):
         h_act.triggered.connect(self._on_home)
         self.addAction(h_act)
 
-        for digit in range(1, 10):
+        esc_act = QAction(self)
+        esc_act.setShortcut(QKeySequence(Qt.Key.Key_Escape))
+        esc_act.triggered.connect(lambda: self.canvas.select_fixture_id(None))
+        self.addAction(esc_act)
+
+    def _load_button_hotkeys(self) -> dict[str, str]:
+        if not self.hotkeys_path.is_file():
+            return {}
+        try:
+            raw = json.loads(self.hotkeys_path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                return {str(k): str(v).strip().lower()[:1] for k, v in raw.items() if str(v).strip()}
+        except Exception:
+            pass
+        return {}
+
+    def _save_button_hotkeys(self) -> None:
+        self.hotkeys_path.parent.mkdir(parents=True, exist_ok=True)
+        self.hotkeys_path.write_text(
+            json.dumps(self._button_hotkeys, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+    def _register_hotkey_button(self, btn: QPushButton, btn_id: str, base_label: str) -> None:
+        btn.setProperty("hotkey_id", btn_id)
+        btn.installEventFilter(self)
+        self._hotkey_buttons[btn_id] = (btn, base_label)
+
+    def _update_hotkey_button_label(self, btn_id: str) -> None:
+        entry = self._hotkey_buttons.get(btn_id)
+        if entry is None:
+            return
+        btn, base_label = entry
+        if btn_id == "shutter":
+            base_label = "Затвор: ОТКРЫТ" if btn.isChecked() else "Затвор: ЗАКРЫТ"
+        hk = self._button_hotkeys.get(btn_id, "")
+        btn.setText(f"[{hk.upper()}] {base_label}" if hk else base_label)
+
+    def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # type: ignore[override]
+        if (
+            isinstance(obj, QPushButton)
+            and event.type() == QEvent.Type.MouseButtonPress
+            and getattr(event, "button", lambda: None)() == Qt.MouseButton.LeftButton
+            and bool(getattr(event, "modifiers", lambda: Qt.KeyboardModifier.NoModifier)() & Qt.KeyboardModifier.ControlModifier)
+        ):
+            cue_idx = obj.property("cue_idx")
+            if cue_idx is not None:
+                self._assign_cue_hotkey(int(cue_idx))
+                return True
+            btn_id = obj.property("hotkey_id")
+            if btn_id:
+                self._assign_button_hotkey(str(btn_id))
+                return True
+        return super().eventFilter(obj, event)
+
+    def _assign_button_hotkey(self, btn_id: str, forced_key: str | None = None) -> None:
+        entry = self._hotkey_buttons.get(btn_id)
+        if entry is None:
+            return
+        _btn, base_label = entry
+        cur = self._button_hotkeys.get(btn_id, "")
+        if forced_key is None:
+            text, ok = QInputDialog.getText(
+                self,
+                "Горячая клавиша (Ctrl+клик)",
+                f"Клавиша для «{base_label}» (1..9, A..Z; пусто — убрать):",
+                text=cur.upper(),
+            )
+            if not ok:
+                return
+            key = text.strip().lower()[:1]
+        else:
+            key = forced_key.strip().lower()[:1]
+
+        if key in ("b", "h"):
+            QMessageBox.warning(self, "Клавиша занята", "Клавиши B (Blackout) и H (Home) зарезервированы.")
+            return
+        if key:
+            for cue in self.show_book.cues:
+                if cue.hotkey.lower() == key:
+                    cue.hotkey = ""
+            for oid in list(self._button_hotkeys):
+                if oid != btn_id and self._button_hotkeys[oid] == key:
+                    del self._button_hotkeys[oid]
+            self._button_hotkeys[btn_id] = key
+        else:
+            self._button_hotkeys.pop(btn_id, None)
+        self.show_book.save(self.show_path)
+        self._save_button_hotkeys()
+        self._refresh_cue_list()
+        msg = f"Клавиша [{key.upper()}] назначена на «{base_label}»." if key else f"Клавиша снята с «{base_label}»."
+        self._update_status(msg)
+
+    def _rebuild_cue_shortcuts(self) -> None:
+        for act in self._cue_shortcut_actions:
+            self.removeAction(act)
+        self._cue_shortcut_actions.clear()
+
+        claimed: set[str] = {"b", "h"}
+        for idx, cue in enumerate(self.show_book.cues):
+            hk = cue.hotkey.strip().lower()
+            if not hk or len(hk) != 1 or hk in claimed:
+                continue
+            claimed.add(hk)
             act = QAction(self)
-            act.setShortcut(QKeySequence(str(digit)))
-            act.triggered.connect(lambda _=False, idx=digit - 1: self._trigger_cue_index(idx))
+            act.setShortcut(QKeySequence(hk.upper()))
+            act.triggered.connect(lambda _=False, i=idx: self._trigger_cue_index(i))
             self.addAction(act)
+            self._cue_shortcut_actions.append(act)
+
+        for btn_id, (btn, _lbl) in self._hotkey_buttons.items():
+            self._update_hotkey_button_label(btn_id)
+            hk = self._button_hotkeys.get(btn_id, "").strip().lower()
+            if not hk or len(hk) != 1 or hk in claimed:
+                continue
+            claimed.add(hk)
+            act = QAction(self)
+            act.setShortcut(QKeySequence(hk.upper()))
+            act.triggered.connect(lambda _=False, b=btn: b.click())
+            self.addAction(act)
+            self._cue_shortcut_actions.append(act)
+
+        for digit in range(1, 10):
+            key = str(digit)
+            if key in claimed:
+                continue
+            act = QAction(self)
+            act.setShortcut(QKeySequence(key))
+            act.triggered.connect(lambda _=False, i=digit - 1: self._trigger_cue_index(i))
+            self.addAction(act)
+            self._cue_shortcut_actions.append(act)
 
     def _build_central(self) -> None:
-        root = QWidget(self)
-        layout = QHBoxLayout(root)
-        layout.setContentsMargins(6, 6, 6, 6)
+        self.main_tabs = QTabWidget(self)
+
+        # === MAIN TAB 1: КАНВАС ===
+        canvas_tab = QWidget()
+        canvas_tab_vbox = QVBoxLayout(canvas_tab)
+        canvas_tab_vbox.setContentsMargins(6, 6, 6, 6)
+
+        # Compact 1-line canvas tool bar
+        ct_bar = QHBoxLayout()
+        ct_bar.addWidget(QLabel("Инструмент:"))
+        self.tool_combo = QComboBox()
+        self.tool_combo.addItem("Расстановка (Setup)", "setup")
+        self.tool_combo.addItem("Указка (Follow Spot)", "spot")
+        self.tool_combo.addItem("Кисть траектории (Path)", "draw")
+        self.tool_combo.currentIndexChanged.connect(self._on_tool_changed)
+        ct_bar.addWidget(self.tool_combo)
+
+        self.mode_btn = QPushButton("Live")
+        self.mode_btn.setCheckable(True)
+        self.mode_btn.toggled.connect(lambda live: self.tool_combo.setCurrentIndex(1 if live else 0))
+        ct_bar.addWidget(self.mode_btn)
+
+        ct_bar.addSpacing(12)
+        ct_bar.addWidget(QLabel("Группа:"))
+        self.group_combo = QComboBox()
+        self.group_combo.addItems(list(GROUPS))
+        ct_bar.addWidget(self.group_combo)
+
+        ct_bar.addSpacing(12)
+        ct_bar.addWidget(QLabel("Профиль:"))
+        self.profile_filter_combo = QComboBox()
+        self.profile_filter_combo.setMinimumWidth(160)
+        self.profile_filter_combo.currentIndexChanged.connect(self._on_profile_filter_changed)
+        ct_bar.addWidget(self.profile_filter_combo)
+        ct_bar.addStretch(1)
+
+        zoom_out_btn = QPushButton("−")
+        zoom_out_btn.setFixedWidth(28)
+        zoom_out_btn.setToolTip("Уменьшить масштаб (колёсико мыши)")
+        zoom_out_btn.clicked.connect(lambda: self.canvas.zoom_by(1.0 / 1.25))
+        zoom_in_btn = QPushButton("+")
+        zoom_in_btn.setFixedWidth(28)
+        zoom_in_btn.setToolTip("Увеличить масштаб (колёсико мыши)")
+        zoom_in_btn.clicked.connect(lambda: self.canvas.zoom_by(1.25))
+        zoom_fit_btn = QPushButton("Вписать")
+        zoom_fit_btn.setToolTip("Вписать весь зал в окно")
+        zoom_fit_btn.clicked.connect(lambda: (setattr(self.canvas, "_user_zoomed", False), self.canvas.fit_stage()))
+        ct_bar.addWidget(zoom_out_btn)
+        ct_bar.addWidget(zoom_in_btn)
+        ct_bar.addWidget(zoom_fit_btn)
+        canvas_tab_vbox.addLayout(ct_bar)
+
+        layout = QHBoxLayout()
         layout.addWidget(self.canvas, stretch=1)
+        canvas_tab_vbox.addLayout(layout, stretch=1)
 
-        scroll = QScrollArea(root)
-        scroll.setFixedWidth(365)
-        scroll.setWidgetResizable(True)
-        side = QWidget()
-        side_layout = QVBoxLayout(side)
-        side_layout.setContentsMargins(4, 4, 4, 4)
+        self.side_tabs = QTabWidget(canvas_tab)
+        self.side_tabs.setFixedWidth(365)
 
-        # 1. Fixture list & calibration
+        tab_light = QWidget()
+        light_tab_layout = QVBoxLayout(tab_light)
+        light_tab_layout.setContentsMargins(6, 6, 6, 6)
+
+        tab_fixtures = QWidget()
+        fixtures_tab_layout = QVBoxLayout(tab_fixtures)
+        fixtures_tab_layout.setContentsMargins(6, 6, 6, 6)
+
+        # Tab 3: Fixture list & calibration
         list_box = QGroupBox("Приборы на сцене")
         list_vbox = QVBoxLayout(list_box)
         self.fixture_list = QListWidget()
-        self.fixture_list.setMaximumHeight(130)
+        self.fixture_list.setMaximumHeight(190)
         self.fixture_list.currentRowChanged.connect(self._on_list_row_changed)
         list_vbox.addWidget(self.fixture_list)
 
@@ -226,25 +413,13 @@ class MainWindow(QMainWindow):
         add_btn.clicked.connect(self._add_fixture)
         del_btn = QPushButton("Удалить")
         del_btn.clicked.connect(self._remove_fixture)
-        cal_btn = QPushButton("Калибровка 4 углов...")
+        cal_btn = QPushButton("🎯 Калибровка 3D...")
         cal_btn.clicked.connect(self._open_calibration)
         btn_row.addWidget(add_btn)
         btn_row.addWidget(del_btn)
         btn_row.addWidget(cal_btn)
         list_vbox.addLayout(btn_row)
-
-        lamp_row = QHBoxLayout()
-        lamp_on_btn = QPushButton("🔥 Лампы ON (5с)")
-        lamp_on_btn.clicked.connect(lambda: self.pulse_lamps("on", confirm=True))
-        lamp_off_btn = QPushButton("Лампы OFF")
-        lamp_off_btn.clicked.connect(lambda: self.pulse_lamps("off", confirm=True))
-        lamp_rst_btn = QPushButton("Reset")
-        lamp_rst_btn.clicked.connect(lambda: self.pulse_lamps("reset", confirm=True))
-        lamp_row.addWidget(lamp_on_btn)
-        lamp_row.addWidget(lamp_off_btn)
-        lamp_row.addWidget(lamp_rst_btn)
-        list_vbox.addLayout(lamp_row)
-        side_layout.addWidget(list_box)
+        fixtures_tab_layout.addWidget(list_box)
 
         # 2. Fixture parameters & safety limits
         cfg_box = QGroupBox("Параметры прибора и Safety Limits")
@@ -253,10 +428,22 @@ class MainWindow(QMainWindow):
         self.name_edit.editingFinished.connect(self._apply_inspector)
         form.addRow("Имя:", self.name_edit)
 
+        prof_row = QHBoxLayout()
         self.profile_combo = QComboBox()
-        self.profile_combo.addItems(self._available_profiles())
         self.profile_combo.currentTextChanged.connect(self._apply_inspector)
-        form.addRow("Профиль:", self.profile_combo)
+        add_prof_btn = QPushButton("+")
+        add_prof_btn.setFixedWidth(26)
+        add_prof_btn.setToolTip("Создать новый профиль (копия текущего)")
+        add_prof_btn.clicked.connect(self._add_profile)
+        ren_prof_btn = QPushButton("✎")
+        ren_prof_btn.setFixedWidth(26)
+        ren_prof_btn.setToolTip("Переименовать выбранный профиль")
+        ren_prof_btn.clicked.connect(self._rename_profile)
+        prof_row.addWidget(self.profile_combo, stretch=1)
+        prof_row.addWidget(add_prof_btn)
+        prof_row.addWidget(ren_prof_btn)
+        form.addRow("Профиль:", prof_row)
+        self._refresh_profile_combos()
 
         addr_grp_row = QHBoxLayout()
         self.addr_spin = QSpinBox()
@@ -268,6 +455,12 @@ class MainWindow(QMainWindow):
         addr_grp_row.addWidget(self.addr_spin)
         addr_grp_row.addWidget(self.fx_group_combo)
         form.addRow("DMX / Группа:", addr_grp_row)
+
+        self.mount_combo = QComboBox()
+        self.mount_combo.addItem("⬆ Верх (леса)", "truss")
+        self.mount_combo.addItem("⬇ Пол (земля)", "floor")
+        self.mount_combo.currentIndexChanged.connect(self._apply_inspector)
+        form.addRow("Монтаж:", self.mount_combo)
 
         inv_row = QHBoxLayout()
         self.inv_pan_cb = QCheckBox("Invert Pan")
@@ -291,7 +484,8 @@ class MainWindow(QMainWindow):
         tilt_lim.addWidget(self.tilt_min_spin)
         tilt_lim.addWidget(self.tilt_max_spin)
         form.addRow("Tilt Min/Max:", tilt_lim)
-        side_layout.addWidget(cfg_box)
+        fixtures_tab_layout.addWidget(cfg_box)
+        fixtures_tab_layout.addStretch(1)
 
         # 3. Color, Dimmer, Strobe & Motion Brush
         motion_box = QGroupBox("Кисть: Свет, Веер и Траектория")
@@ -303,11 +497,23 @@ class MainWindow(QMainWindow):
         self.dimmer_slider.valueChanged.connect(self._on_dimmer_changed)
         m_form.addRow("Диммер:", self.dimmer_slider)
 
-        self.strobe_spin = QSpinBox()
-        self.strobe_spin.setRange(0, 255)
-        self.strobe_spin.setValue(255)
-        self.strobe_spin.valueChanged.connect(self._on_strobe_changed)
-        m_form.addRow("Shutter/Строб:", self.strobe_spin)
+        self.light_shutter_btn = QPushButton("Затвор: ОТКРЫТ")
+        self.light_shutter_btn.setCheckable(True)
+        self.light_shutter_btn.setChecked(True)
+        self.light_shutter_btn.setStyleSheet(
+            "QPushButton { background: #555; color: white; font-weight: bold; }"
+            "QPushButton:checked { background: #2e7d32; color: white; }"
+        )
+        self.light_shutter_btn.setToolTip("Переключатель затвора: Открыт / Закрыт")
+        self.light_shutter_btn.toggled.connect(self._on_shutter_toggled)
+        m_form.addRow("Затвор:", self.light_shutter_btn)
+
+        self.strobe_slider = QSlider(Qt.Orientation.Horizontal)
+        self.strobe_slider.setRange(0, 100)
+        self.strobe_slider.setValue(0)
+        self.strobe_slider.setToolTip("0% = без строба (ровный свет), 1..100% = скорость строба")
+        self.strobe_slider.valueChanged.connect(self._on_strobe_changed)
+        m_form.addRow("Строб %:", self.strobe_slider)
 
         optics_row = QHBoxLayout()
         self.gobo_spin = QSpinBox()
@@ -389,13 +595,49 @@ class MainWindow(QMainWindow):
         path_ctrl_row.addWidget(self.closed_cb)
         path_ctrl_row.addWidget(stop_path_btn)
         m_form.addRow("Кривая:", path_ctrl_row)
-        side_layout.addWidget(motion_box)
 
-        # 4. Presets, Chases & Standalone Script Export
-        cue_box = QGroupBox("Сцены, Чейзы [1..9] и Экспорт скрипта")
+        lamp_row = QHBoxLayout()
+        lamp_on_btn = QPushButton("🔥 Лампы ON")
+        lamp_on_btn.clicked.connect(lambda: self.pulse_lamps("on", confirm=True))
+        lamp_off_btn = QPushButton("Лампы OFF")
+        lamp_off_btn.clicked.connect(lambda: self.pulse_lamps("off", confirm=True))
+        lamp_rst_btn = QPushButton("Reset")
+        lamp_rst_btn.clicked.connect(lambda: self.pulse_lamps("reset", confirm=True))
+        lamp_row.addWidget(lamp_on_btn)
+        lamp_row.addWidget(lamp_off_btn)
+        lamp_row.addWidget(lamp_rst_btn)
+        m_form.addRow("Лампы (5с):", lamp_row)
+        light_tab_layout.addWidget(motion_box)
+        light_tab_layout.addStretch(1)
+
+        self.side_tabs.addTab(tab_light, "Свет")
+        self.side_tabs.addTab(tab_fixtures, "Приборы")
+        layout.addWidget(self.side_tabs)
+
+        # === MAIN TAB 2: СЦЕНЫ (Sunlite-style console) ===
+        scenes_tab = QWidget()
+        sc_root = QVBoxLayout(scenes_tab)
+        sc_root.setContentsMargins(8, 8, 8, 8)
+
+        # Profile / Page selector bar (ALL + each individual profile)
+        self.sunlite_profile_bar = QHBoxLayout()
+        self.sunlite_profile_buttons: list[tuple[str | None, QPushButton]] = []
+        sc_root.addLayout(self.sunlite_profile_bar)
+
+        sc_body = QHBoxLayout()
+
+        # Left: Sunlite Scene buttons grid + cue management
+        cue_box = QGroupBox("Сцены (клик — пуск, Ctrl+клик — назначить клавишу)")
         cue_vbox = QVBoxLayout(cue_box)
+
+        self.cue_grid_widget = QWidget()
+        self.cue_grid = QGridLayout(self.cue_grid_widget)
+        self.cue_grid.setSpacing(6)
+        cue_vbox.addWidget(self.cue_grid_widget)
+
         self.cue_list = QListWidget()
         self.cue_list.setMaximumHeight(120)
+        self.cue_list.itemClicked.connect(self._on_cue_item_clicked)
         self.cue_list.itemActivated.connect(lambda _: self._trigger_cue_index(self.cue_list.currentRow()))
         cue_vbox.addWidget(self.cue_list)
 
@@ -417,30 +659,160 @@ class MainWindow(QMainWindow):
         cue_btns1 = QHBoxLayout()
         save_static_btn = QPushButton("+ Снимок")
         save_static_btn.clicked.connect(self._save_static_cue)
-        save_chase_btn = QPushButton("+ Чейз кривой")
+        save_chase_btn = QPushButton("+ Чейз")
         save_chase_btn.clicked.connect(self._save_chase_cue)
         play_cue_btn = QPushButton("▶ Пуск")
         play_cue_btn.clicked.connect(lambda: self._trigger_cue_index(self.cue_list.currentRow()))
+        hotkey_btn = QPushButton("Клавиша...")
+        hotkey_btn.clicked.connect(lambda: self._assign_cue_hotkey(self.cue_list.currentRow()))
         cue_btns1.addWidget(save_static_btn)
         cue_btns1.addWidget(save_chase_btn)
         cue_btns1.addWidget(play_cue_btn)
+        cue_btns1.addWidget(hotkey_btn)
         cue_vbox.addLayout(cue_btns1)
 
         cue_btns2 = QHBoxLayout()
-        del_cue_btn = QPushButton("Удалить сцену")
+        del_cue_btn = QPushButton("Удалить")
         del_cue_btn.clicked.connect(self._delete_cue)
-        export_btn = QPushButton("Экспорт шоу в .py скрипт...")
+        import_sl_btn = QPushButton("Импорт Sunlite...")
+        import_sl_btn.clicked.connect(self._import_sunlite_dialog)
+        export_btn = QPushButton("Экспорт .py...")
         export_btn.setStyleSheet("font-weight: bold;")
         export_btn.clicked.connect(self._export_script_dialog)
         cue_btns2.addWidget(del_cue_btn)
+        cue_btns2.addWidget(import_sl_btn)
         cue_btns2.addWidget(export_btn)
         cue_vbox.addLayout(cue_btns2)
-        side_layout.addWidget(cue_box)
+        sc_body.addWidget(cue_box, stretch=3)
 
-        side_layout.addStretch(1)
-        scroll.setWidget(side)
-        layout.addWidget(scroll)
-        self.setCentralWidget(root)
+        # Right: Sunlite-style Live Pad (Ctrl+клик на любой кнопке — назначить клавишу)
+        pad_box = QGroupBox("Пульт Sunlite (Ctrl+клик по любой кнопке — клавиша)")
+        pad_vbox = QVBoxLayout(pad_box)
+
+        # 1. Core toggle/action buttons: INIT / Затвор (toggle) / FLASH (toggle)
+        core_row = QHBoxLayout()
+        self.init_btn = QPushButton("INIT")
+        self.init_btn.setMinimumHeight(44)
+        self.init_btn.setStyleSheet("background: #2b5b84; color: white; font-weight: bold;")
+        self.init_btn.setToolTip("Центр, диммер 100%, затвор открыт, белый, без гобо/призмы (Ctrl+клик — клавиша)")
+        self.init_btn.clicked.connect(self._on_sunlite_init)
+        self._register_hotkey_button(self.init_btn, "init", "INIT")
+
+        self.shutter_toggle_btn = QPushButton("Затвор: ОТКРЫТ")
+        self.shutter_toggle_btn.setMinimumHeight(44)
+        self.shutter_toggle_btn.setCheckable(True)
+        self.shutter_toggle_btn.setChecked(True)
+        self.shutter_toggle_btn.setStyleSheet(
+            "QPushButton { background: #555; color: white; font-weight: bold; }"
+            "QPushButton:checked { background: #2e7d32; color: white; }"
+        )
+        self.shutter_toggle_btn.setToolTip("Переключатель затвора ВКЛ/ВЫКЛ (Ctrl+клик — клавиша)")
+        self.shutter_toggle_btn.toggled.connect(self._on_shutter_toggled)
+        self._register_hotkey_button(self.shutter_toggle_btn, "shutter", "Затвор: ОТКРЫТ")
+
+        self.flash_btn = QPushButton("⚡ FLASH")
+        self.flash_btn.setMinimumHeight(44)
+        self.flash_btn.setCheckable(True)
+        self.flash_btn.setStyleSheet(
+            "QPushButton { background: #b26a00; color: white; font-weight: bold; }"
+            "QPushButton:checked { background: #ff9500; color: #111; }"
+        )
+        self.flash_btn.setToolTip("Переключатель мигания/строба (Ctrl+клик — клавиша)")
+        self.flash_btn.toggled.connect(self._on_flash_toggled)
+        self._register_hotkey_button(self.flash_btn, "flash", "⚡ FLASH")
+
+        core_row.addWidget(self.init_btn)
+        core_row.addWidget(self.shutter_toggle_btn)
+        core_row.addWidget(self.flash_btn)
+        pad_vbox.addLayout(core_row)
+
+        # 2. Dimmer bar
+        dim_box = QGroupBox("Диммер")
+        dim_h = QHBoxLayout(dim_box)
+        self.sc_dimmer_slider = QSlider(Qt.Orientation.Horizontal)
+        self.sc_dimmer_slider.setRange(0, 255)
+        self.sc_dimmer_slider.setValue(255)
+        self.sc_dimmer_slider.valueChanged.connect(self._on_dimmer_changed)
+        dim_h.addWidget(self.sc_dimmer_slider, stretch=1)
+        for lbl, val in (("0%", 0), ("50%", 128), ("100%", 255)):
+            b = QPushButton(lbl)
+            b.setMinimumWidth(52)
+            b.clicked.connect(lambda _=False, v=val: self._set_dimmer_all(v))
+            self._register_hotkey_button(b, f"dim:{val}", lbl)
+            dim_h.addWidget(b)
+        pad_vbox.addWidget(dim_box)
+
+        # 3. Colors grid (Ctrl+click assigns hotkey to any color)
+        col_box = QGroupBox("Цвета")
+        col_grid = QGridLayout(col_box)
+        for idx, (cname, hex_code) in enumerate(COLOR_HEX.items()):
+            b = QPushButton(cname.upper())
+            b.setMinimumHeight(34)
+            b.setStyleSheet(f"background: {hex_code}; color: #111; font-weight: bold;")
+            b.clicked.connect(lambda _=False, c=cname, h=hex_code: self._on_color_clicked(c, h))
+            self._register_hotkey_button(b, f"color:{cname}", cname.upper())
+            col_grid.addWidget(b, idx // 4, idx % 4)
+        pad_vbox.addWidget(col_box)
+
+        # 4. Lens patterns: toggleable Gobo / Prism / Focus
+        lens_box = QGroupBox("Узоры линз (переключатели — повторный клик выключает)")
+        lens_v = QVBoxLayout(lens_box)
+        gobo_row = QHBoxLayout()
+        self._gobo_toggle_btns: list[tuple[int, QPushButton]] = []
+        toggle_css = (
+            "QPushButton { background: #262b36; color: #e5e9f0; }"
+            "QPushButton:checked { background: #0a84ff; color: white; font-weight: bold; }"
+        )
+        for lbl, val in (("Узор 1", 10), ("Узор 2", 24), ("Узор 3", 38), ("Узор 4", 52), ("Вращ", 191)):
+            b = QPushButton(lbl)
+            b.setCheckable(True)
+            b.setMinimumHeight(32)
+            b.setStyleSheet(toggle_css)
+            b.clicked.connect(lambda checked, v=val, btn=b: self._on_gobo_toggle(v, checked, btn))
+            self._register_hotkey_button(b, f"gobo:{val}", lbl)
+            gobo_row.addWidget(b)
+            self._gobo_toggle_btns.append((val, b))
+        lens_v.addLayout(gobo_row)
+
+        prism_row = QHBoxLayout()
+        self._prism_toggle_btns: list[tuple[int, QPushButton]] = []
+        for lbl, val in (("Призма", 143), ("Призма Вращ", 200)):
+            b = QPushButton(lbl)
+            b.setCheckable(True)
+            b.setMinimumHeight(32)
+            b.setStyleSheet(toggle_css)
+            b.clicked.connect(lambda checked, v=val, btn=b: self._on_prism_toggle(v, checked, btn))
+            self._register_hotkey_button(b, f"prism:{val}", lbl)
+            prism_row.addWidget(b)
+            self._prism_toggle_btns.append((val, b))
+        lens_v.addLayout(prism_row)
+
+        foc_row = QHBoxLayout()
+        foc_row.addWidget(QLabel("Фокус:"))
+        self.sc_focus_slider = QSlider(Qt.Orientation.Horizontal)
+        self.sc_focus_slider.setRange(0, 255)
+        self.sc_focus_slider.setValue(127)
+        self.sc_focus_slider.valueChanged.connect(lambda v: self.focus_spin.setValue(v))
+        foc_row.addWidget(self.sc_focus_slider, stretch=1)
+        lens_v.addLayout(foc_row)
+        pad_vbox.addWidget(lens_box)
+
+        # 5. Lamps row
+        sc_lamp_row = QHBoxLayout()
+        for lbl, act in (("🔥 Лампы ON (5с)", "on"), ("Лампы OFF", "off"), ("Reset", "reset")):
+            b = QPushButton(lbl)
+            b.clicked.connect(lambda _=False, a=act: self.pulse_lamps(a, confirm=True))
+            sc_lamp_row.addWidget(b)
+        pad_vbox.addLayout(sc_lamp_row)
+        pad_vbox.addStretch(1)
+
+        sc_body.addWidget(pad_box, stretch=2)
+        sc_root.addLayout(sc_body, stretch=1)
+
+        self.main_tabs.addTab(canvas_tab, "Канвас")
+        self.main_tabs.addTab(scenes_tab, "Сцены")
+        self.setCentralWidget(self.main_tabs)
+        self._refresh_profile_combos()
         self._refresh_fixture_list()
 
     def _u16_spin(self, val: int) -> QSpinBox:
@@ -466,20 +838,88 @@ class MainWindow(QMainWindow):
         self.fixture_list.blockSignals(True)
         self.fixture_list.clear()
         for pl in self.venue.fixtures:
-            item = QListWidgetItem(f"{pl.name}  [DMX {pl.start_address} | {pl.group}]")
+            icon = "⬇" if pl.mount == "floor" else "⬆"
+            item = QListWidgetItem(f"{icon} {pl.name}  [DMX {pl.start_address} | {pl.group}]")
             item.setData(Qt.ItemDataRole.UserRole, pl.id)
             self.fixture_list.addItem(item)
-        self.fixture_list.blockSignals(False)
         if self.venue.fixtures and self.fixture_list.currentRow() < 0:
             self.fixture_list.setCurrentRow(0)
             self._load_inspector(self.venue.fixtures[0])
+        self.fixture_list.blockSignals(False)
 
     def _refresh_cue_list(self) -> None:
         self.cue_list.clear()
-        for idx, cue in enumerate(self.show_book.cues):
-            tag = "Chase" if cue.kind == "chase" else "Static"
-            hk = f"[{idx + 1}] " if idx < 9 else ""
-            self.cue_list.addItem(f"{hk}{cue.name} ({tag}, fade {cue.fade_time:.1f}s)")
+        for cue in self.show_book.cues:
+            tag = "Chase" if cue.kind == "chase" else f"{len(cue.states)}пр"
+            hk = f"[{cue.hotkey.upper()}] " if cue.hotkey else ""
+            self.cue_list.addItem(f"{hk}{cue.name} ({tag})")
+
+        if hasattr(self, "cue_grid"):
+            while self.cue_grid.count():
+                item = self.cue_grid.takeAt(0)
+                w = item.widget()
+                if w is not None:
+                    w.deleteLater()
+            cols = 4
+            for idx, cue in enumerate(self.show_book.cues[:20]):
+                hk = f"[{cue.hotkey.upper()}] " if cue.hotkey else ""
+                short = cue.name.removeprefix("SL: ")
+                btn = QPushButton(f"{hk}{short}")
+                btn.setMinimumHeight(42)
+                if cue.hotkey:
+                    btn.setStyleSheet(
+                        "QPushButton { background: #3a3f4b; color: #ffd60a; font-weight: bold; border: 1px solid #ffd60a; }"
+                        "QPushButton:hover { background: #4a5160; }"
+                    )
+                else:
+                    btn.setStyleSheet("QPushButton { background: #262b36; color: #e5e9f0; }")
+                btn.setProperty("cue_idx", idx)
+                btn.installEventFilter(self)
+                btn.clicked.connect(lambda _=False, i=idx: self._trigger_cue_index(i))
+                self.cue_grid.addWidget(btn, idx // cols, idx % cols)
+        self._rebuild_cue_shortcuts()
+
+    def _on_cue_grid_clicked(self, idx: int) -> None:
+        if QApplication.keyboardModifiers() & Qt.KeyboardModifier.ControlModifier:
+            self._assign_cue_hotkey(idx)
+        else:
+            self._trigger_cue_index(idx)
+
+    def _on_cue_item_clicked(self, item: QListWidgetItem) -> None:
+        row = self.cue_list.row(item)
+        if QApplication.keyboardModifiers() & Qt.KeyboardModifier.ControlModifier:
+            self._assign_cue_hotkey(row)
+
+    def _assign_cue_hotkey(self, row: int) -> None:
+        if not (0 <= row < len(self.show_book.cues)):
+            return
+        cue = self.show_book.cues[row]
+        text, ok = QInputDialog.getText(
+            self,
+            "Горячая клавиша (как в Sunlite)",
+            f"Клавиша для «{cue.name}» (1..9, A..Z; пусто — убрать):",
+            text=cue.hotkey.upper(),
+        )
+        if not ok:
+            return
+        key = text.strip().lower()[:1]
+        if key in ("b", "h"):
+            QMessageBox.warning(self, "Клавиша занята", "Клавиши B (Blackout) и H (Home) зарезервированы.")
+            return
+        if key:
+            for other in self.show_book.cues:
+                if other is not cue and other.hotkey.lower() == key:
+                    other.hotkey = ""
+            for bid in list(self._button_hotkeys):
+                if self._button_hotkeys[bid] == key:
+                    del self._button_hotkeys[bid]
+            self._save_button_hotkeys()
+        cue.hotkey = key
+        self.show_book.save(self.show_path)
+        self._refresh_cue_list()
+        self.cue_list.setCurrentRow(row)
+        msg = f"Клавиша [{key.upper()}] назначена на «{cue.name}»." if key else f"Клавиша снята с «{cue.name}»."
+        self._update_status(msg)
 
     def _current_placement(self) -> FixturePlacement | None:
         row = self.fixture_list.currentRow()
@@ -488,19 +928,174 @@ class MainWindow(QMainWindow):
         return None
 
     def _target_placements(self) -> list[FixturePlacement]:
+        sel = set(self.canvas.selected_ids())
+        if sel:
+            return [p for p in self.venue.fixtures if p.id in sel]
+        pf = self.canvas.stage_scene.profile_filter
+        visible = [p for p in self.venue.fixtures if (pf is None or p.profile_file == pf)]
+        on_scenes_tab = hasattr(self, "main_tabs") and self.main_tabs.currentIndex() == 1
+        if on_scenes_tab:
+            return visible
         if self.canvas.setup_mode:
             cur = self._current_placement()
-            return [cur] if cur else []
+            return [cur] if (cur and (pf is None or cur.profile_file == pf)) else []
         grp = self.group_combo.currentText()
         if grp == "all":
-            return list(self.venue.fixtures)
+            return visible
         if grp == "selected":
-            sel = set(self.canvas.selected_ids())
-            if sel:
-                return [p for p in self.venue.fixtures if p.id in sel]
             cur = self._current_placement()
             return [cur] if cur else []
-        return [p for p in self.venue.fixtures if p.group == grp]
+        return [p for p in visible if p.group == grp]
+
+    def _refresh_profile_combos(self) -> None:
+        profs = self._available_profiles()
+        cur_prof = self.profile_combo.currentText() if hasattr(self, "profile_combo") else ""
+        cur_filter = self.profile_filter_combo.currentData() if hasattr(self, "profile_filter_combo") else None
+
+        if hasattr(self, "profile_combo"):
+            self.profile_combo.blockSignals(True)
+            self.profile_combo.clear()
+            self.profile_combo.addItems(profs)
+            if cur_prof in profs:
+                self.profile_combo.setCurrentText(cur_prof)
+            self.profile_combo.blockSignals(False)
+
+        labels: list[tuple[str | None, str]] = [(None, "ALL (Все пушки)")]
+        active_profs = [
+            f for f in profs if not self.venue.fixtures or any(pl.profile_file == f for pl in self.venue.fixtures)
+        ]
+        for fname in active_profs:
+            label = fname.removesuffix(".json")
+            try:
+                raw = json.loads((self.profiles_dir / fname).read_text(encoding="utf-8"))
+                label = str(raw.get("name") or label)
+            except Exception:
+                pass
+            labels.append((fname, label))
+
+        if hasattr(self, "profile_filter_combo"):
+            self.profile_filter_combo.blockSignals(True)
+            self.profile_filter_combo.clear()
+            for fname, label in labels:
+                self.profile_filter_combo.addItem(label, fname)
+            idx = self.profile_filter_combo.findData(cur_filter)
+            self.profile_filter_combo.setCurrentIndex(idx if idx >= 0 else 0)
+            self.profile_filter_combo.blockSignals(False)
+
+        if hasattr(self, "sunlite_profile_bar"):
+            while self.sunlite_profile_bar.count():
+                item = self.sunlite_profile_bar.takeAt(0)
+                w = item.widget()
+                if w is not None:
+                    w.deleteLater()
+            self.sunlite_profile_buttons = []
+            for fname, label in labels:
+                short = "ALL" if fname is None else label.split("(")[0].strip()[:18]
+                btn = QPushButton(short)
+                btn.setCheckable(True)
+                btn.setChecked(fname == cur_filter)
+                btn.setMinimumHeight(32)
+                btn.setStyleSheet(
+                    "QPushButton { padding: 4px 10px; font-weight: bold; }"
+                    "QPushButton:checked { background: #0a84ff; color: white; }"
+                )
+                btn.clicked.connect(lambda _=False, f=fname: self._select_profile_page(f))
+                self.sunlite_profile_bar.addWidget(btn)
+                self.sunlite_profile_buttons.append((fname, btn))
+            self.sunlite_profile_bar.addStretch(1)
+
+    def _select_profile_page(self, pf: str | None) -> None:
+        idx = self.profile_filter_combo.findData(pf)
+        self.profile_filter_combo.setCurrentIndex(idx if idx >= 0 else 0)
+
+    def _sync_sunlite_profile_buttons(self, pf: str | None) -> None:
+        for fname, btn in getattr(self, "sunlite_profile_buttons", []):
+            btn.blockSignals(True)
+            btn.setChecked(fname == pf)
+            btn.blockSignals(False)
+
+    def _on_profile_filter_changed(self) -> None:
+        pf = self.profile_filter_combo.currentData()
+        self.canvas.set_profile_filter(pf)
+        self._sync_sunlite_profile_buttons(pf)
+        if pf:
+            self._update_status(f"Профиль: {self.profile_filter_combo.currentText()}")
+        else:
+            self._update_status("Профиль: ALL (все пушки).")
+
+    def _slugify_profile(self, name: str) -> str:
+        slug = re.sub(r"[^0-9a-zA-Zа-яА-ЯёЁ_-]+", "_", name.strip()).strip("_").lower()
+        return f"{slug or 'profile'}.json"
+
+    def _add_profile(self) -> None:
+        base_file = self.profile_combo.currentText() or "generic_beam_16ch.json"
+        text, ok = QInputDialog.getText(
+            self,
+            "Новый профиль пушки",
+            f"Название нового профиля (на основе {base_file}):",
+            text="New Beam 16ch",
+        )
+        if not ok or not text.strip():
+            return
+        new_name = text.strip()
+        new_fname = self._slugify_profile(new_name)
+        dst = self.profiles_dir / new_fname
+        if dst.exists():
+            QMessageBox.warning(self, "Профиль уже есть", f"Файл {new_fname} уже существует.")
+            return
+        src = self.profiles_dir / base_file
+        raw = json.loads(src.read_text(encoding="utf-8")) if src.is_file() else {
+            "name": new_name,
+            "channel_count": 16,
+            "channels": {"pan": 1, "tilt": 2, "dimmer": 8, "shutter": 7},
+            "shutter_open": 255,
+            "shutter_closed": 0,
+            "strobe_min": 16,
+            "strobe_max": 240,
+            "colors": {"white": 0},
+        }
+        raw["name"] = new_name
+        dst.write_text(json.dumps(raw, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        self._refresh_profile_combos()
+        self.profile_combo.setCurrentText(new_fname)
+        self._update_status(f"Создан профиль «{new_name}» ({new_fname}).")
+
+    def _rename_profile(self) -> None:
+        old_fname = self.profile_combo.currentText()
+        old_path = self.profiles_dir / old_fname
+        if not old_fname or not old_path.is_file():
+            return
+        raw = json.loads(old_path.read_text(encoding="utf-8"))
+        text, ok = QInputDialog.getText(
+            self,
+            "Переименовать профиль",
+            "Новое название профиля:",
+            text=str(raw.get("name", old_fname.removesuffix(".json"))),
+        )
+        if not ok or not text.strip():
+            return
+        new_name = text.strip()
+        new_fname = self._slugify_profile(new_name)
+        new_path = self.profiles_dir / new_fname
+        if new_fname != old_fname and new_path.exists():
+            QMessageBox.warning(self, "Имя занято", f"Профиль {new_fname} уже существует.")
+            return
+        raw["name"] = new_name
+        new_path.write_text(json.dumps(raw, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        if new_fname != old_fname:
+            old_path.unlink(missing_ok=True)
+            for pl in self.venue.fixtures:
+                if pl.profile_file == old_fname:
+                    pl.profile_file = new_fname
+            if self.canvas.stage_scene.profile_filter == old_fname:
+                self.canvas.stage_scene.profile_filter = new_fname
+        self._refresh_profile_combos()
+        self.profile_combo.blockSignals(True)
+        self.profile_combo.setCurrentText(new_fname)
+        self.profile_combo.blockSignals(False)
+        self._sync_engine_fixtures()
+        self._refresh_fixture_list()
+        self._update_status(f"Профиль переименован в «{new_name}» ({new_fname}).")
 
     def _load_inspector(self, pl: FixturePlacement) -> None:
         self._syncing_inspector = True
@@ -508,6 +1103,8 @@ class MainWindow(QMainWindow):
         self.profile_combo.setCurrentText(pl.profile_file)
         self.addr_spin.setValue(pl.start_address)
         self.fx_group_combo.setCurrentText(pl.group)
+        m_idx = self.mount_combo.findData(pl.mount)
+        self.mount_combo.setCurrentIndex(m_idx if m_idx >= 0 else 0)
         self.inv_pan_cb.setChecked(pl.invert_pan)
         self.inv_tilt_cb.setChecked(pl.invert_tilt)
         self.pan_min_spin.setValue(pl.pan_min)
@@ -530,6 +1127,7 @@ class MainWindow(QMainWindow):
         pl.profile_file = self.profile_combo.currentText()
         pl.start_address = self.addr_spin.value()
         pl.group = self.fx_group_combo.currentText()
+        pl.mount = str(self.mount_combo.currentData() or "truss")
         pl.invert_pan = self.inv_pan_cb.isChecked()
         pl.invert_tilt = self.inv_tilt_cb.isChecked()
         pl.pan_min = min(self.pan_min_spin.value(), self.pan_max_spin.value())
@@ -566,13 +1164,31 @@ class MainWindow(QMainWindow):
             pl.target_u, pl.target_v = u, v
             self.canvas.stage_scene.update()
 
-        dlg = CalibrationDialog(pl, fx, preview_corner, self)
-        dlg.exec()
+        dlg = CalibrationDialog(
+            pl, fx, preview_corner, self, venue_w=self.venue.width_m, venue_d=self.venue.depth_m
+        )
+        if dlg.exec() and dlg.accepted_model is not None:
+            pl.apply_floor_calibration(dlg.accepted_model)
+            pl.sync_fixture_calibration_flags(fx)
+            append_calibration_log(self.venue_path.parent / "calibration.log", pl.name, dlg.accepted_model)
         self.canvas.stage_scene.calibration_marker = None
-        pan, tilt = pl.aim_uv_to_u16(pl.target_u, pl.target_v)
-        fx.set_aim_u16(pan, tilt)
+        fx.clear_raw_override()
+        sol, reason, hold_s = pl.aim_uv_ik(
+            pl.target_u, pl.target_v, self.venue.front_edge, self.venue.width_m, self.venue.depth_m,
+            fx.current_pan, fx.current_tilt,
+        )
+        if sol is None:
+            fx.blanked = True
+        else:
+            if hold_s > 0.0:
+                fx.hold_blanking(hold_s)
+            else:
+                fx.blanked = False
+            fx.set_aim_u16(sol[0], sol[1])
+        self.venue.save(self.venue_path)
         self.canvas.stage_scene.update()
-        self._update_status(f"Калибровка {pl.name} обновлена ({pl.calibration.mode}) — не забудь «Сохранить зал».")
+        st = pl.floor_cal.status if pl.floor_cal is not None else reason
+        self._update_status(f"Калибровка {pl.name} сохранена в {self.venue_path.name} (статус: {st}).")
 
     def _on_list_row_changed(self, row: int) -> None:
         if 0 <= row < len(self.venue.fixtures):
@@ -582,6 +1198,7 @@ class MainWindow(QMainWindow):
 
     def _on_canvas_selection(self, ids: list[str]) -> None:
         if not ids:
+            self._update_status("Выделение снято — команды идут на всю выбранную группу.")
             return
         for idx, pl in enumerate(self.venue.fixtures):
             if pl.id == ids[0]:
@@ -590,6 +1207,7 @@ class MainWindow(QMainWindow):
                 self.fixture_list.blockSignals(False)
                 self._load_inspector(pl)
                 break
+        self._update_status(f"Выделено приборов: {len(ids)} — команды действуют только на них (Esc/пустое место — снять).")
 
     def _on_fixture_moved(self, fid: str, xm: float, ym: float) -> None:
         self._update_status(f"{fid}: позиция ({xm:.2f} м, {ym:.2f} м)")
@@ -684,67 +1302,184 @@ class MainWindow(QMainWindow):
     def _on_aim_changed(self, u: float, v: float) -> None:
         self._stop_motion()
         self._last_spot_uv = (u, v)
-        self._apply_spot_uv(u, v)
-        self._update_status(
-            f"Follow Spot: u={u:.2f}, v={v:.2f} ({u * self.venue.width_m:.1f} м, {v * self.venue.depth_m:.1f} м)"
-        )
+        unreach = self._apply_spot_uv(u, v)
+        msg = f"Follow Spot: u={u:.2f}, v={v:.2f} ({u * self.venue.width_m:.1f} м, {v * self.venue.depth_m:.1f} м)"
+        if unreach:
+            msg += f"  |  ⚠ Недостижимо ({len(unreach)}): {', '.join(unreach[:3])}"
+        self._update_status(msg)
 
     def _reapply_spot_fan(self) -> None:
         if not self._live_path and self.cue_player.active_cue is None and not self.canvas.setup_mode:
             self._apply_spot_uv(*self._last_spot_uv)
 
-    def _apply_spot_uv(self, u: float, v: float) -> None:
+    def _apply_spot_uv(self, u: float, v: float) -> list[str]:
         targets = self._target_placements()
         offs = fan_offsets(len(targets), self.fan_spin.value())
+        unreach: list[str] = []
         for pl, f_off in zip(targets, offs):
             fu = max(0.0, min(1.0, u + f_off))
             pl.target_u = fu
             pl.target_v = v
             fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
             if fx is not None:
-                pan, tilt = pl.aim_uv_to_u16(fu, v)
-                fx.set_aim_u16(pan, tilt)
+                fx.clear_raw_override()
+                sol, reason, hold_s = pl.aim_uv_ik(
+                    fu, v, self.venue.front_edge, self.venue.width_m, self.venue.depth_m,
+                    fx.current_pan, fx.current_tilt,
+                )
+                if sol is None:
+                    fx.blanked = True
+                    unreach.append(f"{pl.name} [{reason}]")
+                else:
+                    if hold_s > 0.0:
+                        fx.hold_blanking(hold_s)
+                    else:
+                        fx.blanked = False
+                    fx.set_aim_u16(sol[0], sol[1])
+        return unreach
+
+    def _sync_active_paths_overlay(self) -> None:
+        self.canvas.stage_scene.active_paths = [
+            (list(t["points"]), bool(t["closed"]))  # type: ignore[arg-type]
+            for t in self._motion_tracks
+        ]
+        self.canvas.stage_scene.update()
 
     def _on_path_drawn(self, points: list[PointUV]) -> None:
-        self.cue_player.stop()
+        targets = self._target_placements()
+        if not targets:
+            return
+        t_ids = [pl.id for pl in targets]
+        t_set = set(t_ids)
+        # Remove these fixtures from any previous track while keeping other groups' tracks running!
+        kept: list[dict[str, object]] = []
+        for tr in self._motion_tracks:
+            rem = [fid for fid in tr["ids"] if fid not in t_set]  # type: ignore[union-attr]
+            if rem:
+                tr["ids"] = rem
+                kept.append(tr)
+        # Precompute DP floor trajectories for any calibrated inverse-camera fixtures on this track
+        dp_plans: dict[str, list] = {}
+        closed = self.closed_cb.isChecked()
+        cycle_dur = max(0.4, 240.0 / max(5.0, self.bpm_spin.value()))
+        for pl in targets:
+            fx_t = self.canvas.stage_scene.fixtures_map.get(pl.id)
+            if fx_t is not None:
+                fx_t.clear_raw_override()
+            if pl.use_inverse_camera and pl.floor_cal is not None:
+                fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
+                floor_pts = [pl.floor_cal.uv_to_floor_xy(u, v) for u, v in points]
+                dp_plans[pl.id] = plan_floor_trajectory(
+                    pl.floor_cal,
+                    floor_pts,
+                    max_step_m=0.08,
+                    closed=closed,
+                    start_pan_raw=fx.current_pan if fx is not None else None,
+                    start_tilt_raw=fx.current_tilt if fx is not None else None,
+                    total_duration_s=cycle_dur,
+                )
+        kept.append({
+            "ids": t_ids,
+            "points": list(points),
+            "closed": closed,
+            "bpm": self.bpm_spin.value(),
+            "size": self.size_spin.value(),
+            "phase_spread": self.phase_spin.value(),
+            "fan": self.fan_spin.value(),
+            "t0": time.monotonic(),
+            "dp_plans": dp_plans,
+        })
+        self._motion_tracks = kept
         self._live_path = list(points)
         self._path_t0 = time.monotonic()
         self.canvas.stage_scene.drawn_points = list(points)
         self.canvas.stage_scene.path_closed = self.closed_cb.isChecked()
-        self._update_status(f"Запущена траектория ({len(points)} точек, BPM={self.bpm_spin.value():.0f})")
+        self._sync_active_paths_overlay()
+        self._update_status(
+            f"Траектория для {len(t_ids)} пр. ({len(points)} т., BPM={self.bpm_spin.value():.0f}; всего путей: {len(self._motion_tracks)})"
+        )
 
     def _on_closed_toggled(self, closed: bool) -> None:
         self.canvas.stage_scene.path_closed = closed
-        self.canvas.stage_scene.update()
+        if self._motion_tracks:
+            self._motion_tracks[-1]["closed"] = closed
+            self._sync_active_paths_overlay()
+        else:
+            self.canvas.stage_scene.update()
 
     def _stop_motion(self) -> None:
+        sel = set(self.canvas.selected_ids())
+        if sel and self._motion_tracks:
+            kept: list[dict[str, object]] = []
+            for tr in self._motion_tracks:
+                rem = [fid for fid in tr["ids"] if fid not in sel]  # type: ignore[union-attr]
+                if rem:
+                    tr["ids"] = rem
+                    kept.append(tr)
+            self._motion_tracks = kept
+            if not self._motion_tracks:
+                self._live_path = []
+                self.canvas.stage_scene.drawn_points = []
+            self._sync_active_paths_overlay()
+            return
+        self._motion_tracks = []
         self._live_path = []
         self.cue_player.stop()
         self.canvas.stage_scene.drawn_points = []
-        self.canvas.stage_scene.update()
+        self._sync_active_paths_overlay()
 
     def _on_frame_tick(self) -> None:
         now = time.monotonic()
         if self.cue_player.active_cue is not None:
             self.cue_player.update(self.venue, self.canvas.stage_scene.fixtures_map, now)
-        elif self._live_path:
-            targets = self._target_placements()
-            uvs = evaluate_path_targets(
-                self._live_path,
-                len(targets),
-                now - self._path_t0,
-                bpm=self.bpm_spin.value(),
-                closed=self.closed_cb.isChecked(),
-                size=self.size_spin.value(),
-                phase_spread=self.phase_spin.value(),
-                fan=self.fan_spin.value(),
-            )
-            for pl, (u, v) in zip(targets, uvs):
-                pl.target_u, pl.target_v = u, v
-                fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
-                if fx is not None:
-                    pan, tilt = pl.aim_uv_to_u16(u, v)
-                    fx.set_aim_u16(pan, tilt)
+        if self._motion_tracks:
+            pl_by_id = {pl.id: pl for pl in self.venue.fixtures}
+            for tr in self._motion_tracks:
+                t_pls = [pl_by_id[fid] for fid in tr["ids"] if fid in pl_by_id]  # type: ignore[union-attr]
+                if not t_pls:
+                    continue
+                elapsed_tr = now - float(tr["t0"])  # type: ignore[arg-type]
+                bpm_tr = float(tr["bpm"])  # type: ignore[arg-type]
+                phase_sp = float(tr["phase_spread"])  # type: ignore[arg-type]
+                dp_plans = tr.get("dp_plans") or {}
+                uvs = evaluate_path_targets(
+                    tr["points"],  # type: ignore[arg-type]
+                    len(t_pls),
+                    elapsed_tr,
+                    bpm=bpm_tr,
+                    closed=bool(tr["closed"]),
+                    size=float(tr["size"]),  # type: ignore[arg-type]
+                    phase_spread=phase_sp,
+                    fan=float(tr["fan"]),  # type: ignore[arg-type]
+                )
+                period_tr = max(0.2, 240.0 / max(5.0, bpm_tr))
+                for idx_pl, (pl, (u, v)) in enumerate(zip(t_pls, uvs)):
+                    pl.target_u, pl.target_v = u, v
+                    fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
+                    if fx is None:
+                        continue
+                    plan = dp_plans.get(pl.id) if isinstance(dp_plans, dict) else None
+                    if plan and pl.use_inverse_camera and pl.floor_cal is not None:
+                        frac = ((elapsed_tr / period_tr) + idx_pl * phase_sp) % 1.0
+                        smp = plan[min(len(plan) - 1, int(frac * len(plan)))]
+                        if smp.blank:
+                            fx.hold_blanking(max(0.05, smp.blank_hold_s), now=now)
+                        else:
+                            fx.blanked = False
+                        fx.set_aim_u16(smp.pan_raw, smp.tilt_raw)
+                    else:
+                        sol, _reason, hold_s = pl.aim_uv_ik(
+                            u, v, self.venue.front_edge, self.venue.width_m, self.venue.depth_m,
+                            fx.current_pan, fx.current_tilt,
+                        )
+                        if sol is None:
+                            fx.blanked = True
+                        else:
+                            if hold_s > 0.0:
+                                fx.hold_blanking(hold_s, now=now)
+                            else:
+                                fx.blanked = False
+                            fx.set_aim_u16(sol[0], sol[1])
         if self._lamp_pulse_until > now:
             rem = self._lamp_pulse_until - now
             self._update_status(f"Импульс ламп ({self._lamp_pulse_label}): осталось {rem:.1f} с...")
@@ -754,12 +1489,43 @@ class MainWindow(QMainWindow):
         self.canvas.stage_scene.update()
 
     def _capture_fixture_states(self) -> dict[str, FixtureCueState]:
+        # Pre-sample any active independent tracks into per-fixture motion keyframes (32 steps/cycle).
+        sampled_motion: dict[str, tuple[list[list[float]], float]] = {}
+        for tr in self._motion_tracks:
+            ids: list[str] = list(tr["ids"])  # type: ignore[arg-type]
+            pts: list[PointUV] = list(tr["points"])  # type: ignore[arg-type]
+            if not ids or len(pts) < 2:
+                continue
+            bpm = max(5.0, float(tr["bpm"]))  # type: ignore[arg-type]
+            period = 240.0 / bpm  # 4 beats = 1 full cycle in evaluate_path_targets
+            n_steps = 32
+            per_fx: dict[str, list[list[float]]] = {fid: [] for fid in ids}
+            for s in range(n_steps):
+                t_s = (s / n_steps) * period
+                uvs = evaluate_path_targets(
+                    pts,
+                    len(ids),
+                    t_s,
+                    bpm=bpm,
+                    closed=bool(tr["closed"]),
+                    size=float(tr["size"]),  # type: ignore[arg-type]
+                    phase_spread=float(tr["phase_spread"]),  # type: ignore[arg-type]
+                    fan=float(tr["fan"]),  # type: ignore[arg-type]
+                )
+                for fid, (u, v) in zip(ids, uvs):
+                    fx = self.canvas.stage_scene.fixtures_map.get(fid)
+                    dim = float(fx.dimmer if fx is not None else 255)
+                    per_fx[fid].append([u, v, dim])
+            for fid, kf in per_fx.items():
+                sampled_motion[fid] = (kf, period)
+
         states: dict[str, FixtureCueState] = {}
         for pl in self.venue.fixtures:
             fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
             dim = fx.dimmer if fx is not None else 255
             shutter = fx.shutter if fx is not None else None
             cname = HEX_TO_COLOR.get(pl.beam_hex, "cyan")
+            mot, per = sampled_motion.get(pl.id, ([], 4.0))
             states[pl.id] = FixtureCueState(
                 u=pl.target_u,
                 v=pl.target_v,
@@ -769,8 +1535,11 @@ class MainWindow(QMainWindow):
                 shutter=shutter,
                 gobo=fx.gobo if fx is not None else None,
                 prism=fx.prism if fx is not None else None,
+                prism_rot=fx.prism_rot if fx is not None else None,
                 focus=fx.focus if fx is not None else None,
                 speed=fx.speed if fx is not None else 0,
+                motion=mot,
+                motion_period=per,
             )
         return states
 
@@ -835,8 +1604,24 @@ class MainWindow(QMainWindow):
         self.cue_list.setCurrentRow(idx)
         self.canvas.stage_scene.drawn_points = list(cue.points) if cue.kind == "chase" else []
         self.canvas.stage_scene.path_closed = cue.closed
-        self.cue_player.trigger(cue, self.venue, self.canvas.stage_scene.fixtures_map, time.monotonic())
-        self._update_status(f"Запущена сцена «{cue.name}» (fade={cue.fade_time:.1f}s)")
+        only_ids = set(self.canvas.selected_ids()) or None
+        pf = self.canvas.stage_scene.profile_filter
+        if only_ids is None and pf is not None:
+            only_ids = {pl.id for pl in self.venue.fixtures if pl.profile_file == pf}
+        if only_ids is None:
+            self._motion_tracks = []
+        else:
+            kept: list[dict[str, object]] = []
+            for tr in self._motion_tracks:
+                rem = [fid for fid in tr["ids"] if fid not in only_ids]  # type: ignore[union-attr]
+                if rem:
+                    tr["ids"] = rem
+                    kept.append(tr)
+            self._motion_tracks = kept
+        self._sync_active_paths_overlay()
+        self.cue_player.trigger(cue, self.venue, self.canvas.stage_scene.fixtures_map, time.monotonic(), only_ids=only_ids)
+        scope = f" ({len(only_ids)} выд.)" if only_ids else ""
+        self._update_status(f"Запущена сцена «{cue.name}»{scope} (fade={cue.fade_time:.1f}s)")
 
     def _delete_cue(self) -> None:
         row = self.cue_list.currentRow()
@@ -866,26 +1651,185 @@ class MainWindow(QMainWindow):
         )
         self._update_status(f"Шоу экспортировано в автономный скрипт: {saved}")
 
+    def _set_dimmer_all(self, val: int) -> None:
+        self.dimmer_slider.setValue(val)
+        if hasattr(self, "sc_dimmer_slider"):
+            self.sc_dimmer_slider.blockSignals(True)
+            self.sc_dimmer_slider.setValue(val)
+            self.sc_dimmer_slider.blockSignals(False)
+        self._on_dimmer_changed(val)
+
     def _on_dimmer_changed(self, val: int) -> None:
+        for sl in (self.dimmer_slider, getattr(self, "sc_dimmer_slider", None)):
+            if sl is not None and sl.value() != val:
+                sl.blockSignals(True)
+                sl.setValue(val)
+                sl.blockSignals(False)
         for pl in self._target_placements():
             fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
             if fx is not None:
                 fx.dimmer = val
         self.canvas.stage_scene.update()
 
-    def _on_strobe_changed(self, val: int) -> None:
-        sh = None if val >= 255 else val
+    def _on_shutter_toggled(self, is_open: bool) -> None:
+        for b in (getattr(self, "shutter_toggle_btn", None), getattr(self, "light_shutter_btn", None)):
+            if b is not None:
+                b.blockSignals(True)
+                b.setChecked(is_open)
+                b.setText("Затвор: ОТКРЫТ" if is_open else "Затвор: ЗАКРЫТ")
+                b.blockSignals(False)
+        self._update_hotkey_button_label("shutter")
+        if is_open:
+            self._on_shutter_open()
+        else:
+            self._on_shutter_closed()
+
+    def _on_gobo_toggle(self, val: int, checked: bool, active_btn: QPushButton) -> None:
+        for _v, b in self._gobo_toggle_btns:
+            if b is not active_btn and b.isChecked():
+                b.blockSignals(True)
+                b.setChecked(False)
+                b.blockSignals(False)
+        self.gobo_spin.blockSignals(True)
+        self.gobo_spin.setValue(val if checked else -1)
+        self.gobo_spin.blockSignals(False)
+        preset_map = {10: "gobo1", 24: "gobo2", 38: "gobo3", 52: "gobo4", 191: "rotate"}
+        preset = preset_map.get(val, "gobo1") if checked else None
         for pl in self._target_placements():
             fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
             if fx is not None:
-                fx.shutter = sh
+                fx.set_gobo_preset(preset)
+
+    def _on_prism_toggle(self, val: int, checked: bool, active_btn: QPushButton) -> None:
+        for _v, b in self._prism_toggle_btns:
+            if b is not active_btn and b.isChecked():
+                b.blockSignals(True)
+                b.setChecked(False)
+                b.blockSignals(False)
+        self.prism_spin.blockSignals(True)
+        self.prism_spin.setValue(val if checked else -1)
+        self.prism_spin.blockSignals(False)
+        mode = ("spin" if val >= 190 else "on") if checked else None
+        for pl in self._target_placements():
+            fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
+            if fx is not None:
+                fx.set_prism_mode(mode)
+
+    def _on_sunlite_init(self) -> None:
+        self._stop_motion()
+        if hasattr(self, "flash_btn"):
+            self.flash_btn.blockSignals(True)
+            self.flash_btn.setChecked(False)
+            self.flash_btn.blockSignals(False)
+        for _v, b in getattr(self, "_gobo_toggle_btns", []):
+            b.blockSignals(True)
+            b.setChecked(False)
+            b.blockSignals(False)
+        for _v, b in getattr(self, "_prism_toggle_btns", []):
+            b.blockSignals(True)
+            b.setChecked(False)
+            b.blockSignals(False)
+        for b in (getattr(self, "shutter_toggle_btn", None), getattr(self, "light_shutter_btn", None)):
+            if b is not None:
+                b.blockSignals(True)
+                b.setChecked(True)
+                b.setText("Затвор: ОТКРЫТ")
+                b.blockSignals(False)
+        self._update_hotkey_button_label("shutter")
+        for sp in (getattr(self, "gobo_spin", None), getattr(self, "prism_spin", None)):
+            if sp is not None:
+                sp.blockSignals(True)
+                sp.setValue(-1)
+                sp.blockSignals(False)
+        for pl in self._target_placements():
+            pl.target_u = 0.5
+            pl.target_v = 0.5
+            pl.beam_hex = COLOR_HEX["white"]
+            fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
+            if fx is not None:
+                fx.clear_raw_override()
+                pan, tilt = pl.aim_uv_to_u16(
+                    0.5, 0.5, self.venue.front_edge, self.venue.width_m, self.venue.depth_m,
+                    round(fx.current_pan), round(fx.current_tilt),
+                )
+                fx.set_aim_u16(pan, tilt)
+                fx.dimmer = 255
+                fx.set_shutter_open()
+                fx.set_gobo_preset(None)
+                fx.set_prism_mode(None)
+                fx.focus = None
+                try:
+                    fx.set_color_name("white")
+                except KeyError:
+                    pass
+        self._update_status("INIT выполнен (центр, диммер 100%, затвор открыт, белый, без гобо/призмы).")
+
+    def _on_flash_toggled(self, active: bool) -> None:
+        pct = 100 if active else 0
+        self.strobe_slider.setValue(pct)
+        self._update_status("FLASH (мигание) ВКЛ." if active else "FLASH (мигание) ВЫКЛ.")
+
+    def _on_shutter_open(self) -> None:
+        if hasattr(self, "flash_btn"):
+            self.flash_btn.blockSignals(True)
+            self.flash_btn.setChecked(False)
+            self.flash_btn.blockSignals(False)
+        self.strobe_slider.blockSignals(True)
+        self.strobe_slider.setValue(0)
+        self.strobe_slider.blockSignals(False)
+        for pl in self._target_placements():
+            fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
+            if fx is not None:
+                fx.set_shutter_open()
+        self._update_status("Затвор открыт (ровный луч).")
+
+    def _on_shutter_closed(self) -> None:
+        self.strobe_slider.blockSignals(True)
+        self.strobe_slider.setValue(0)
+        self.strobe_slider.blockSignals(False)
+        for pl in self._target_placements():
+            fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
+            if fx is not None:
+                fx.set_shutter_closed()
+        self._update_status("Затвор закрыт.")
+
+    def _on_strobe_changed(self, pct: int) -> None:
+        for pl in self._target_placements():
+            fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
+            if fx is not None:
+                fx.set_strobe_percent(pct)
+
+    def _import_sunlite_dialog(self) -> None:
+        from tools.import_sunlite_scenes import import_sunlite_light_data
+
+        folder = QFileDialog.getExistingDirectory(self, "Выбери папку Light_data от Sunlite Suite 2")
+        if not folder:
+            return
+        try:
+            cues = import_sunlite_light_data(folder, self.venue, self.profiles_dir)
+        except Exception as exc:
+            QMessageBox.warning(self, "Ошибка импорта Sunlite", str(exc))
+            return
+        existing = {c.name for c in self.show_book.cues}
+        added = 0
+        for cue in cues:
+            if cue.name not in existing:
+                self.show_book.cues.append(cue)
+                added += 1
+        self.show_book.save(self.show_path)
+        self._refresh_cue_list()
+        self._update_status(f"Импортировано сцен из Sunlite: {added} (всего {len(self.show_book.cues)}).")
 
     def _on_optic_changed(self, attr: str, val: int) -> None:
         opt = None if val < 0 else val
         for pl in self._target_placements():
             fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
             if fx is not None:
+                fx._drop_extra_roles(attr)
                 setattr(fx, attr, opt)
+                if attr == "prism" and opt is None:
+                    fx._drop_extra_roles("prism_rot")
+                    fx.prism_rot = None
 
     def _on_xy_speed_changed(self, val: int) -> None:
         for pl in self._target_placements():
@@ -924,6 +1868,8 @@ class MainWindow(QMainWindow):
         try:
             if choice == "Mock":
                 drv = MockDriver()
+            elif choice == "LsHard":
+                drv = LsHardDriver()
             elif choice == "DasHard":
                 drv = DasHardDriver()
             else:
@@ -966,7 +1912,11 @@ class MainWindow(QMainWindow):
             pl.target_v = 0.5
             fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
             if fx is not None:
-                pan, tilt = pl.aim_uv_to_u16(0.5, 0.5)
+                fx.clear_raw_override()
+                pan, tilt = pl.aim_uv_to_u16(
+                    0.5, 0.5, self.venue.front_edge, self.venue.width_m, self.venue.depth_m,
+                    round(fx.current_pan), round(fx.current_tilt),
+                )
                 fx.set_aim_u16(pan, tilt)
         self.canvas.stage_scene.update()
         self._update_status("Головы возвращены в центр сцены (Home)")

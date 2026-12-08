@@ -1,7 +1,8 @@
 {
-  "name": "Aziya Hall (Sunlite Patch)",
-  "width_m": 16.0,
-  "depth_m": 10.0,
+  "name": "Aziya Hall",
+  "width_m": 20.0,
+  "depth_m": 9.0,
+  "front_edge": "right",
   "background_image": null,
   "fixtures": [
     {
@@ -9,81 +10,1210 @@
       "name": "7R Beam 1",
       "profile_file": "7r_beam_16ch.json",
       "start_address": 1,
-      "x_m": 2.0,
-      "y_m": 0.6,
+      "x_m": 1.155,
+      "y_m": 6.14,
       "group": "front",
+      "mount": "floor",
       "invert_pan": false,
       "invert_tilt": false,
       "pan_min": 0,
       "pan_max": 65535,
       "tilt_min": 0,
       "tilt_max": 65535,
-      "target_u": 0.5,
-      "target_v": 0.5,
-      "beam_hex": "#5ac8fa"
+      "target_u": 0.9929,
+      "target_v": 0.4173,
+      "beam_hex": "#ffffff",
+      "calibration": {
+        "p00": [
+          0,
+          0
+        ],
+        "p10": [
+          65535,
+          0
+        ],
+        "p01": [
+          0,
+          65535
+        ],
+        "p11": [
+          65535,
+          65535
+        ],
+        "pc": [
+          32768,
+          32768
+        ],
+        "calibrated_points": [],
+        "mode": "3d",
+        "z_m": 0.7,
+        "yaw_offset_deg": 0.0,
+        "tilt_offset_deg": 0.0,
+        "ref_az_deg": 0.0,
+        "ref_el_deg": 45.0,
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "invert_pan_3d": false,
+        "invert_tilt_3d": false
+      },
+      "floor_cal": {
+        "schema_version": 3,
+        "algo_version": "3.0-global-ik-dp",
+        "calibrated_at": "2026-12-07T16:02:44+00:00",
+        "anchor_mode": "global",
+        "anchor_value": 1.7,
+        "is_relative": false,
+        "first_corner_name": "Угол 1 (0, 0)",
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "pan_offset_deg": 87.7009,
+        "tilt_off_deg": -54.4061,
+        "k_pan": 1.0,
+        "k_tilt": 1.0,
+        "sign_pan": 1,
+        "sign_tilt": 1,
+        "mount": "floor",
+        "pan_raw_min": 0.0,
+        "pan_raw_max": 65535.0,
+        "tilt_raw_min": 0.0,
+        "tilt_raw_max": 65535.0,
+        "pan_bits": 16,
+        "tilt_bits": 16,
+        "max_pan_speed_deg_s": 380.0,
+        "max_tilt_speed_deg_s": 280.0,
+        "max_pan_accel_deg_s2": 1200.0,
+        "max_tilt_accel_deg_s2": 1000.0,
+        "pan_lut": null,
+        "tilt_lut": null,
+        "width_m": 20.0,
+        "length_m": 9.0,
+        "gun_x": -4.3023,
+        "gun_y": 6.4848,
+        "gun_h": 1.7,
+        "use_global_frame": true,
+        "center_gun_xy": [
+          0.0,
+          0.0
+        ],
+        "axis_x_gun": [
+          1.0,
+          0.0
+        ],
+        "axis_y_gun": [
+          0.0,
+          1.0
+        ],
+        "status": "DEGRADED",
+        "rms_cm": 293.61,
+        "mae_cm": 183.82,
+        "max_error_cm": 635.52,
+        "rect_error_cm": 635.52,
+        "center_error_cm": 72.46,
+        "point_errors_cm": [
+          72.46,
+          117.86,
+          635.52,
+          89.37,
+          3.9
+        ],
+        "worst_point_idx": 2,
+        "min_grazing_deg": 3.87,
+        "condition_number": 16.48,
+        "unreliable_fraction": 0.4,
+        "param_uncertainties": {
+          "gun_x_m": 0.1772,
+          "gun_y_m": 0.2425,
+          "pan_offset_deg": 2.2671,
+          "tilt_off_deg": 0.3423
+        },
+        "observability_notes": [
+          "По 5 точкам калибруются геометрия (Xg, Yg) и нули (pan_offset, tilt_offset); масштаб k_pan=k_tilt=1.0 зафиксирован (для оценки масштаба используйте ≥9 точек)."
+        ],
+        "point_diagnostics": [
+          {
+            "point_id": "C",
+            "expected_x": 10.0,
+            "expected_y": 4.5,
+            "predicted_x": 10.587,
+            "predicted_y": 4.925,
+            "error_x_m": 0.5872,
+            "error_y_m": 0.4245,
+            "error_cm": 72.46,
+            "pan_raw": 22850.0,
+            "tilt_raw": 58468.0,
+            "pan_deg": 275.98,
+            "tilt_deg": 186.48,
+            "branch_id": 1,
+            "grazing_deg": 6.71,
+            "sensitivity_m_per_deg": 2.17,
+            "quant_limit_cm": 0.46,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P1",
+            "expected_x": 0.0,
+            "expected_y": 0.0,
+            "predicted_x": -0.13,
+            "predicted_y": 1.171,
+            "error_x_m": -0.1303,
+            "error_y_m": 1.1714,
+            "error_cm": 117.86,
+            "pan_raw": 28418.0,
+            "tilt_raw": 60324.0,
+            "pan_deg": 321.86,
+            "tilt_deg": 194.12,
+            "branch_id": 1,
+            "grazing_deg": 12.32,
+            "sensitivity_m_per_deg": 0.651,
+            "quant_limit_cm": 0.15,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P2",
+            "expected_x": 20.0,
+            "expected_y": 0.0,
+            "predicted_x": 14.014,
+            "predicted_y": 2.133,
+            "error_x_m": -5.9865,
+            "error_y_m": 2.1332,
+            "error_cm": 635.52,
+            "pan_raw": 23746.0,
+            "tilt_raw": 58148.0,
+            "pan_deg": 283.36,
+            "tilt_deg": 185.16,
+            "branch_id": 1,
+            "grazing_deg": 3.87,
+            "sensitivity_m_per_deg": 6.525,
+            "quant_limit_cm": 1.36,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P3",
+            "expected_x": 20.0,
+            "expected_y": 9.0,
+            "predicted_x": 20.893,
+            "predicted_y": 8.964,
+            "error_x_m": 0.893,
+            "error_y_m": -0.0361,
+            "error_cm": 89.37,
+            "pan_raw": 21442.0,
+            "tilt_raw": 57828.0,
+            "pan_deg": 264.38,
+            "tilt_deg": 183.84,
+            "branch_id": 1,
+            "grazing_deg": 3.98,
+            "sensitivity_m_per_deg": 6.158,
+            "quant_limit_cm": 1.28,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P4",
+            "expected_x": 0.0,
+            "expected_y": 9.0,
+            "predicted_x": 0.01,
+            "predicted_y": 8.962,
+            "error_x_m": 0.0101,
+            "error_y_m": -0.0377,
+            "error_cm": 3.9,
+            "pan_raw": 18498.0,
+            "tilt_raw": 61476.0,
+            "pan_deg": 240.12,
+            "tilt_deg": 198.87,
+            "branch_id": 1,
+            "grazing_deg": 18.84,
+            "sensitivity_m_per_deg": 0.285,
+            "quant_limit_cm": 0.07,
+            "status": "GOOD"
+          }
+        ],
+        "warnings": [
+          "Пологие лучи (мин. угол к полу 3.9°, чувствительность до 6.5 м/°) — дальняя зона физически менее точна.",
+          "Перекалибруй / проверь точку «P2» (ошибка 635.5 см превышает физический допуск)."
+        ],
+        "raw_points": [
+          [
+            22850.0,
+            58468.0
+          ],
+          [
+            28418.0,
+            60324.0
+          ],
+          [
+            23746.0,
+            58148.0
+          ],
+          [
+            21442.0,
+            57828.0
+          ],
+          [
+            18498.0,
+            61476.0
+          ]
+        ]
+      },
+      "previous_floor_cal": null,
+      "use_inverse_camera": true
     },
     {
       "id": "7r_2",
       "name": "7R Beam 2",
       "profile_file": "7r_beam_16ch.json",
       "start_address": 17,
-      "x_m": 5.5,
-      "y_m": 0.6,
+      "x_m": 1.23,
+      "y_m": 1.593,
       "group": "front",
+      "mount": "floor",
       "invert_pan": false,
       "invert_tilt": false,
       "pan_min": 0,
       "pan_max": 65535,
       "tilt_min": 0,
       "tilt_max": 65535,
-      "target_u": 0.5,
-      "target_v": 0.5,
-      "beam_hex": "#5ac8fa"
+      "target_u": 0.9929,
+      "target_v": 0.4173,
+      "beam_hex": "#ffffff",
+      "calibration": {
+        "p00": [
+          0,
+          0
+        ],
+        "p10": [
+          65535,
+          0
+        ],
+        "p01": [
+          0,
+          65535
+        ],
+        "p11": [
+          65535,
+          65535
+        ],
+        "pc": [
+          32768,
+          32768
+        ],
+        "calibrated_points": [],
+        "mode": "3d",
+        "z_m": 0.7,
+        "yaw_offset_deg": 0.0,
+        "tilt_offset_deg": 0.0,
+        "ref_az_deg": 0.0,
+        "ref_el_deg": 45.0,
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "invert_pan_3d": false,
+        "invert_tilt_3d": false
+      },
+      "floor_cal": {
+        "schema_version": 3,
+        "algo_version": "3.0-global-ik-dp",
+        "calibrated_at": "2026-12-07T16:15:07+00:00",
+        "anchor_mode": "global",
+        "anchor_value": 1.7,
+        "is_relative": false,
+        "first_corner_name": "Угол 1 (0, 0)",
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "pan_offset_deg": -92.5349,
+        "tilt_off_deg": -149.0324,
+        "k_pan": 1.0,
+        "k_tilt": 1.0,
+        "sign_pan": 1,
+        "sign_tilt": -1,
+        "mount": "floor",
+        "pan_raw_min": 0.0,
+        "pan_raw_max": 65535.0,
+        "tilt_raw_min": 0.0,
+        "tilt_raw_max": 65535.0,
+        "pan_bits": 16,
+        "tilt_bits": 16,
+        "max_pan_speed_deg_s": 380.0,
+        "max_tilt_speed_deg_s": 280.0,
+        "max_pan_accel_deg_s2": 1200.0,
+        "max_tilt_accel_deg_s2": 1000.0,
+        "pan_lut": null,
+        "tilt_lut": null,
+        "width_m": 20.0,
+        "length_m": 9.0,
+        "gun_x": -3.9647,
+        "gun_y": 1.1714,
+        "gun_h": 1.7,
+        "use_global_frame": true,
+        "center_gun_xy": [
+          0.0,
+          0.0
+        ],
+        "axis_x_gun": [
+          1.0,
+          0.0
+        ],
+        "axis_y_gun": [
+          0.0,
+          1.0
+        ],
+        "status": "DEGRADED",
+        "rms_cm": 87.11,
+        "mae_cm": 77.44,
+        "max_error_cm": 121.58,
+        "rect_error_cm": 121.58,
+        "center_error_cm": 86.0,
+        "point_errors_cm": [
+          86.0,
+          2.33,
+          121.58,
+          92.95,
+          84.35
+        ],
+        "worst_point_idx": 2,
+        "min_grazing_deg": 3.86,
+        "condition_number": 17.09,
+        "unreliable_fraction": 0.2,
+        "param_uncertainties": {
+          "gun_x_m": 0.1039,
+          "gun_y_m": 0.1504,
+          "pan_offset_deg": 1.5523,
+          "tilt_off_deg": 0.1953
+        },
+        "observability_notes": [
+          "По 5 точкам калибруются геометрия (Xg, Yg) и нули (pan_offset, tilt_offset); масштаб k_pan=k_tilt=1.0 зафиксирован (для оценки масштаба используйте ≥9 точек)."
+        ],
+        "point_diagnostics": [
+          {
+            "point_id": "C",
+            "expected_x": 10.0,
+            "expected_y": 4.5,
+            "predicted_x": 10.848,
+            "predicted_y": 4.641,
+            "error_x_m": 0.8484,
+            "error_y_m": 0.1406,
+            "error_cm": 86.0,
+            "pan_raw": 42398.0,
+            "tilt_raw": 5969.0,
+            "pan_deg": 256.82,
+            "tilt_deg": -173.62,
+            "branch_id": 1,
+            "grazing_deg": 6.75,
+            "sensitivity_m_per_deg": 2.146,
+            "quant_limit_cm": 0.45,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P1",
+            "expected_x": 0.0,
+            "expected_y": 0.0,
+            "predicted_x": -0.019,
+            "predicted_y": 0.014,
+            "error_x_m": -0.0188,
+            "error_y_m": 0.0137,
+            "error_cm": 2.33,
+            "pan_raw": 45982.0,
+            "tilt_raw": 2065.0,
+            "pan_deg": 286.35,
+            "tilt_deg": -157.54,
+            "branch_id": 1,
+            "grazing_deg": 22.35,
+            "sensitivity_m_per_deg": 0.205,
+            "quant_limit_cm": 0.05,
+            "status": "GOOD"
+          },
+          {
+            "point_id": "P2",
+            "expected_x": 20.0,
+            "expected_y": 0.0,
+            "predicted_x": 20.33,
+            "predicted_y": 1.17,
+            "error_x_m": 0.3302,
+            "error_y_m": 1.1701,
+            "error_cm": 121.58,
+            "pan_raw": 43998.0,
+            "tilt_raw": 6545.0,
+            "pan_deg": 270.0,
+            "tilt_deg": -176.0,
+            "branch_id": 1,
+            "grazing_deg": 4.05,
+            "sensitivity_m_per_deg": 5.94,
+            "quant_limit_cm": 1.24,
+            "status": "GOOD"
+          },
+          {
+            "point_id": "P3",
+            "expected_x": 20.0,
+            "expected_y": 9.0,
+            "predicted_x": 19.081,
+            "predicted_y": 8.862,
+            "error_x_m": -0.9192,
+            "error_y_m": -0.1381,
+            "error_cm": 92.95,
+            "pan_raw": 41758.0,
+            "tilt_raw": 6545.0,
+            "pan_deg": 251.55,
+            "tilt_deg": -176.0,
+            "branch_id": 1,
+            "grazing_deg": 3.86,
+            "sensitivity_m_per_deg": 6.555,
+            "quant_limit_cm": 1.36,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P4",
+            "expected_x": 0.0,
+            "expected_y": 9.0,
+            "predicted_x": 0.05,
+            "predicted_y": 8.158,
+            "error_x_m": 0.0503,
+            "error_y_m": -0.842,
+            "error_cm": 84.35,
+            "pan_raw": 36702.0,
+            "tilt_raw": 4625.0,
+            "pan_deg": 209.88,
+            "tilt_deg": -168.09,
+            "branch_id": 1,
+            "grazing_deg": 10.96,
+            "sensitivity_m_per_deg": 0.82,
+            "quant_limit_cm": 0.18,
+            "status": "UNRELIABLE"
+          }
+        ],
+        "warnings": [
+          "Пологие лучи (мин. угол к полу 3.9°, чувствительность до 6.6 м/°) — дальняя зона физически менее точна.",
+          "Перекалибруй / проверь точку «P4» (ошибка 84.4 см превышает физический допуск)."
+        ],
+        "raw_points": [
+          [
+            42398.0,
+            5969.0
+          ],
+          [
+            45982.0,
+            2065.0
+          ],
+          [
+            43998.0,
+            6545.0
+          ],
+          [
+            41758.0,
+            6545.0
+          ],
+          [
+            36702.0,
+            4625.0
+          ]
+        ]
+      },
+      "previous_floor_cal": null,
+      "use_inverse_camera": true
     },
     {
       "id": "7r_3",
       "name": "7R Beam 3",
       "profile_file": "7r_beam_16ch.json",
       "start_address": 33,
-      "x_m": 10.5,
-      "y_m": 0.6,
+      "x_m": 1.14,
+      "y_m": 7.137,
       "group": "front",
+      "mount": "floor",
       "invert_pan": false,
       "invert_tilt": false,
       "pan_min": 0,
       "pan_max": 65535,
       "tilt_min": 0,
       "tilt_max": 65535,
-      "target_u": 0.5,
-      "target_v": 0.5,
-      "beam_hex": "#5ac8fa"
+      "target_u": 0.9929,
+      "target_v": 0.4173,
+      "beam_hex": "#ffffff",
+      "calibration": {
+        "p00": [
+          0,
+          0
+        ],
+        "p10": [
+          65535,
+          0
+        ],
+        "p01": [
+          0,
+          65535
+        ],
+        "p11": [
+          65535,
+          65535
+        ],
+        "pc": [
+          32768,
+          32768
+        ],
+        "calibrated_points": [],
+        "mode": "3d",
+        "z_m": 0.7,
+        "yaw_offset_deg": 0.0,
+        "tilt_offset_deg": 0.0,
+        "ref_az_deg": 0.0,
+        "ref_el_deg": 45.0,
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "invert_pan_3d": false,
+        "invert_tilt_3d": false
+      },
+      "floor_cal": {
+        "schema_version": 3,
+        "algo_version": "3.0-global-ik-dp",
+        "calibrated_at": "2026-12-07T16:08:47+00:00",
+        "anchor_mode": "global",
+        "anchor_value": 1.7,
+        "is_relative": false,
+        "first_corner_name": "Угол 1 (0, 0)",
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "pan_offset_deg": 99.3079,
+        "tilt_off_deg": -55.519,
+        "k_pan": 1.0,
+        "k_tilt": 1.0,
+        "sign_pan": 1,
+        "sign_tilt": 1,
+        "mount": "floor",
+        "pan_raw_min": 0.0,
+        "pan_raw_max": 65535.0,
+        "tilt_raw_min": 0.0,
+        "tilt_raw_max": 65535.0,
+        "pan_bits": 16,
+        "tilt_bits": 16,
+        "max_pan_speed_deg_s": 380.0,
+        "max_tilt_speed_deg_s": 280.0,
+        "max_pan_accel_deg_s2": 1200.0,
+        "max_tilt_accel_deg_s2": 1000.0,
+        "pan_lut": null,
+        "tilt_lut": null,
+        "width_m": 20.0,
+        "length_m": 9.0,
+        "gun_x": -3.5532,
+        "gun_y": 7.6419,
+        "gun_h": 1.7,
+        "use_global_frame": true,
+        "center_gun_xy": [
+          0.0,
+          0.0
+        ],
+        "axis_x_gun": [
+          1.0,
+          0.0
+        ],
+        "axis_y_gun": [
+          0.0,
+          1.0
+        ],
+        "status": "DEGRADED",
+        "rms_cm": 133.64,
+        "mae_cm": 106.39,
+        "max_error_cm": 251.22,
+        "rect_error_cm": 251.22,
+        "center_error_cm": 77.84,
+        "point_errors_cm": [
+          77.84,
+          101.54,
+          99.05,
+          251.22,
+          2.3
+        ],
+        "worst_point_idx": 3,
+        "min_grazing_deg": 3.93,
+        "condition_number": 17.36,
+        "unreliable_fraction": 0.2,
+        "param_uncertainties": {
+          "gun_x_m": 0.1225,
+          "gun_y_m": 0.1719,
+          "pan_offset_deg": 1.9025,
+          "tilt_off_deg": 0.2408
+        },
+        "observability_notes": [
+          "По 5 точкам калибруются геометрия (Xg, Yg) и нули (pan_offset, tilt_offset); масштаб k_pan=k_tilt=1.0 зафиксирован (для оценки масштаба используйте ≥9 точек)."
+        ],
+        "point_diagnostics": [
+          {
+            "point_id": "C",
+            "expected_x": 10.0,
+            "expected_y": 4.5,
+            "predicted_x": 9.237,
+            "predicted_y": 4.348,
+            "error_x_m": -0.7635,
+            "error_y_m": -0.1517,
+            "error_cm": 77.84,
+            "pan_raw": 22468.0,
+            "tilt_raw": 58946.0,
+            "pan_deg": 284.44,
+            "tilt_deg": 187.33,
+            "branch_id": 1,
+            "grazing_deg": 6.97,
+            "sensitivity_m_per_deg": 2.017,
+            "quant_limit_cm": 0.43,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P1",
+            "expected_x": 0.0,
+            "expected_y": 0.0,
+            "predicted_x": 0.149,
+            "predicted_y": 1.004,
+            "error_x_m": 0.1491,
+            "error_y_m": 1.0044,
+            "error_cm": 101.54,
+            "pan_raw": 28100.0,
+            "tilt_raw": 60226.0,
+            "pan_deg": 330.85,
+            "tilt_deg": 192.61,
+            "branch_id": 1,
+            "grazing_deg": 11.4,
+            "sensitivity_m_per_deg": 0.759,
+            "quant_limit_cm": 0.17,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P2",
+            "expected_x": 20.0,
+            "expected_y": 0.0,
+            "predicted_x": 19.801,
+            "predicted_y": -0.97,
+            "error_x_m": -0.1987,
+            "error_y_m": -0.9704,
+            "error_cm": 99.05,
+            "pan_raw": 23172.0,
+            "tilt_raw": 58114.0,
+            "pan_deg": 290.24,
+            "tilt_deg": 183.91,
+            "branch_id": 1,
+            "grazing_deg": 3.93,
+            "sensitivity_m_per_deg": 6.325,
+            "quant_limit_cm": 1.31,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P3",
+            "expected_x": 20.0,
+            "expected_y": 9.0,
+            "predicted_x": 21.327,
+            "predicted_y": 6.867,
+            "error_x_m": 1.3266,
+            "error_y_m": -2.1334,
+            "error_cm": 251.22,
+            "pan_raw": 20932.0,
+            "tilt_raw": 58114.0,
+            "pan_deg": 271.78,
+            "tilt_deg": 183.91,
+            "branch_id": 1,
+            "grazing_deg": 4.12,
+            "sensitivity_m_per_deg": 5.744,
+            "quant_limit_cm": 1.2,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P4",
+            "expected_x": 0.0,
+            "expected_y": 9.0,
+            "predicted_x": -0.021,
+            "predicted_y": 8.99,
+            "error_x_m": -0.0209,
+            "error_y_m": -0.0098,
+            "error_cm": 2.3,
+            "pan_raw": 18180.0,
+            "tilt_raw": 63042.0,
+            "pan_deg": 249.11,
+            "tilt_deg": 204.21,
+            "branch_id": 1,
+            "grazing_deg": 24.08,
+            "sensitivity_m_per_deg": 0.178,
+            "quant_limit_cm": 0.05,
+            "status": "GOOD"
+          }
+        ],
+        "warnings": [
+          "Пологие лучи (мин. угол к полу 3.9°, чувствительность до 6.3 м/°) — дальняя зона физически менее точна.",
+          "Перекалибруй / проверь точку «P3» (ошибка 251.2 см превышает физический допуск)."
+        ],
+        "raw_points": [
+          [
+            22468.0,
+            58946.0
+          ],
+          [
+            28100.0,
+            60226.0
+          ],
+          [
+            23172.0,
+            58114.0
+          ],
+          [
+            20932.0,
+            58114.0
+          ],
+          [
+            18180.0,
+            63042.0
+          ]
+        ]
+      },
+      "previous_floor_cal": null,
+      "use_inverse_camera": true
     },
     {
       "id": "7r_4",
       "name": "7R Beam 4",
       "profile_file": "7r_beam_16ch.json",
       "start_address": 49,
-      "x_m": 14.0,
-      "y_m": 0.6,
+      "x_m": 1.215,
+      "y_m": 2.56,
       "group": "front",
+      "mount": "floor",
       "invert_pan": false,
       "invert_tilt": false,
       "pan_min": 0,
       "pan_max": 65535,
       "tilt_min": 0,
       "tilt_max": 65535,
-      "target_u": 0.5,
-      "target_v": 0.5,
-      "beam_hex": "#5ac8fa"
+      "target_u": 1.0,
+      "target_v": 1.0,
+      "beam_hex": "#ffffff",
+      "calibration": {
+        "p00": [
+          0,
+          0
+        ],
+        "p10": [
+          65535,
+          0
+        ],
+        "p01": [
+          0,
+          65535
+        ],
+        "p11": [
+          65535,
+          65535
+        ],
+        "pc": [
+          32768,
+          32768
+        ],
+        "calibrated_points": [],
+        "mode": "3d",
+        "z_m": 0.7,
+        "yaw_offset_deg": 0.0,
+        "tilt_offset_deg": 0.0,
+        "ref_az_deg": 0.0,
+        "ref_el_deg": 45.0,
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "invert_pan_3d": false,
+        "invert_tilt_3d": false
+      },
+      "floor_cal": {
+        "schema_version": 3,
+        "algo_version": "3.0-global-ik-dp",
+        "calibrated_at": "2026-12-07T16:12:01+00:00",
+        "anchor_mode": "global",
+        "anchor_value": 1.7,
+        "is_relative": false,
+        "first_corner_name": "Угол 1 (0, 0)",
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "pan_offset_deg": 87.3653,
+        "tilt_off_deg": -55.7762,
+        "k_pan": 1.0,
+        "k_tilt": 1.0,
+        "sign_pan": 1,
+        "sign_tilt": 1,
+        "mount": "floor",
+        "pan_raw_min": 0.0,
+        "pan_raw_max": 65535.0,
+        "tilt_raw_min": 0.0,
+        "tilt_raw_max": 65535.0,
+        "pan_bits": 16,
+        "tilt_bits": 16,
+        "max_pan_speed_deg_s": 380.0,
+        "max_tilt_speed_deg_s": 280.0,
+        "max_pan_accel_deg_s2": 1200.0,
+        "max_tilt_accel_deg_s2": 1000.0,
+        "pan_lut": null,
+        "tilt_lut": null,
+        "width_m": 20.0,
+        "length_m": 9.0,
+        "gun_x": -4.0661,
+        "gun_y": 1.6982,
+        "gun_h": 1.7,
+        "use_global_frame": true,
+        "center_gun_xy": [
+          0.0,
+          0.0
+        ],
+        "axis_x_gun": [
+          1.0,
+          0.0
+        ],
+        "axis_y_gun": [
+          0.0,
+          1.0
+        ],
+        "status": "UNRELIABLE",
+        "rms_cm": 385.56,
+        "mae_cm": 273.7,
+        "max_error_cm": 677.81,
+        "rect_error_cm": 677.81,
+        "center_error_cm": 57.97,
+        "point_errors_cm": [
+          57.97,
+          2.35,
+          677.81,
+          517.44,
+          112.93
+        ],
+        "worst_point_idx": 2,
+        "min_grazing_deg": 3.87,
+        "condition_number": 18.25,
+        "unreliable_fraction": 0.2,
+        "param_uncertainties": {
+          "gun_x_m": 0.1878,
+          "gun_y_m": 0.2512,
+          "pan_offset_deg": 2.6313,
+          "tilt_off_deg": 0.4412
+        },
+        "observability_notes": [
+          "По 5 точкам калибруются геометрия (Xg, Yg) и нули (pan_offset, tilt_offset); масштаб k_pan=k_tilt=1.0 зафиксирован (для оценки масштаба используйте ≥9 точек)."
+        ],
+        "point_diagnostics": [
+          {
+            "point_id": "C",
+            "expected_x": 10.0,
+            "expected_y": 4.5,
+            "predicted_x": 9.798,
+            "predicted_y": 3.957,
+            "error_x_m": -0.2016,
+            "error_y_m": -0.5435,
+            "error_cm": 57.97,
+            "pan_raw": 21042.0,
+            "tilt_raw": 58903.0,
+            "pan_deg": 260.75,
+            "tilt_deg": 186.9,
+            "branch_id": 1,
+            "grazing_deg": 6.76,
+            "sensitivity_m_per_deg": 2.142,
+            "quant_limit_cm": 0.45,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P1",
+            "expected_x": 0.0,
+            "expected_y": 0.0,
+            "predicted_x": -0.001,
+            "predicted_y": 0.023,
+            "error_x_m": -0.0008,
+            "error_y_m": 0.0234,
+            "error_cm": 2.35,
+            "pan_raw": 24882.0,
+            "tilt_raw": 62359.0,
+            "pan_deg": 292.39,
+            "tilt_deg": 201.14,
+            "branch_id": 1,
+            "grazing_deg": 21.1,
+            "sensitivity_m_per_deg": 0.229,
+            "quant_limit_cm": 0.06,
+            "status": "GOOD"
+          },
+          {
+            "point_id": "P2",
+            "expected_x": 20.0,
+            "expected_y": 0.0,
+            "predicted_x": 13.319,
+            "predicted_y": 1.145,
+            "error_x_m": -6.6807,
+            "error_y_m": 1.1448,
+            "error_cm": 677.81,
+            "pan_raw": 22386.0,
+            "tilt_raw": 58583.0,
+            "pan_deg": 271.82,
+            "tilt_deg": 185.58,
+            "branch_id": 1,
+            "grazing_deg": 4.03,
+            "sensitivity_m_per_deg": 6.006,
+            "quant_limit_cm": 1.25,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P3",
+            "expected_x": 20.0,
+            "expected_y": 9.0,
+            "predicted_x": 24.906,
+            "predicted_y": 10.645,
+            "error_x_m": 4.9059,
+            "error_y_m": 1.6453,
+            "error_cm": 517.44,
+            "pan_raw": 20082.0,
+            "tilt_raw": 58007.0,
+            "pan_deg": 252.84,
+            "tilt_deg": 183.21,
+            "branch_id": 1,
+            "grazing_deg": 3.87,
+            "sensitivity_m_per_deg": 6.523,
+            "quant_limit_cm": 1.36,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P4",
+            "expected_x": 0.0,
+            "expected_y": 9.0,
+            "predicted_x": -0.013,
+            "predicted_y": 7.871,
+            "error_x_m": -0.0135,
+            "error_y_m": -1.1292,
+            "error_cm": 112.93,
+            "pan_raw": 15282.0,
+            "tilt_raw": 60375.0,
+            "pan_deg": 213.29,
+            "tilt_deg": 192.96,
+            "branch_id": 1,
+            "grazing_deg": 11.5,
+            "sensitivity_m_per_deg": 0.747,
+            "quant_limit_cm": 0.17,
+            "status": "UNRELIABLE"
+          }
+        ],
+        "warnings": [
+          "Пологие лучи (мин. угол к полу 3.9°, чувствительность до 6.5 м/°) — дальняя зона физически менее точна.",
+          "Перекалибруй / проверь точку «P2» (ошибка 677.8 см превышает физический допуск)."
+        ],
+        "raw_points": [
+          [
+            21042.0,
+            58903.0
+          ],
+          [
+            24882.0,
+            62359.0
+          ],
+          [
+            22386.0,
+            58583.0
+          ],
+          [
+            20082.0,
+            58007.0
+          ],
+          [
+            15282.0,
+            60375.0
+          ]
+        ]
+      },
+      "previous_floor_cal": {
+        "schema_version": 3,
+        "algo_version": "3.0-global-ik-dp",
+        "calibrated_at": "2026-12-07T16:12:01+00:00",
+        "anchor_mode": "global",
+        "anchor_value": 1.7,
+        "is_relative": false,
+        "first_corner_name": "Угол 1 (0, 0)",
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "pan_offset_deg": 87.3653,
+        "tilt_off_deg": -55.7762,
+        "k_pan": 1.0,
+        "k_tilt": 1.0,
+        "sign_pan": 1,
+        "sign_tilt": 1,
+        "mount": "floor",
+        "pan_raw_min": 0.0,
+        "pan_raw_max": 65535.0,
+        "tilt_raw_min": 0.0,
+        "tilt_raw_max": 65535.0,
+        "pan_bits": 16,
+        "tilt_bits": 16,
+        "max_pan_speed_deg_s": 380.0,
+        "max_tilt_speed_deg_s": 280.0,
+        "max_pan_accel_deg_s2": 1200.0,
+        "max_tilt_accel_deg_s2": 1000.0,
+        "pan_lut": null,
+        "tilt_lut": null,
+        "width_m": 20.0,
+        "length_m": 9.0,
+        "gun_x": -4.0661,
+        "gun_y": 1.6982,
+        "gun_h": 1.7,
+        "use_global_frame": true,
+        "center_gun_xy": [
+          0.0,
+          0.0
+        ],
+        "axis_x_gun": [
+          1.0,
+          0.0
+        ],
+        "axis_y_gun": [
+          0.0,
+          1.0
+        ],
+        "status": "UNRELIABLE",
+        "rms_cm": 385.56,
+        "mae_cm": 273.7,
+        "max_error_cm": 677.81,
+        "rect_error_cm": 677.81,
+        "center_error_cm": 57.97,
+        "point_errors_cm": [
+          57.97,
+          2.35,
+          677.81,
+          517.44,
+          112.93
+        ],
+        "worst_point_idx": 2,
+        "min_grazing_deg": 3.87,
+        "condition_number": 18.25,
+        "unreliable_fraction": 0.2,
+        "param_uncertainties": {
+          "gun_x_m": 0.1878,
+          "gun_y_m": 0.2512,
+          "pan_offset_deg": 2.6313,
+          "tilt_off_deg": 0.4412
+        },
+        "observability_notes": [
+          "По 5 точкам калибруются геометрия (Xg, Yg) и нули (pan_offset, tilt_offset); масштаб k_pan=k_tilt=1.0 зафиксирован (для оценки масштаба используйте ≥9 точек)."
+        ],
+        "point_diagnostics": [
+          {
+            "point_id": "C",
+            "expected_x": 10.0,
+            "expected_y": 4.5,
+            "predicted_x": 9.798,
+            "predicted_y": 3.957,
+            "error_x_m": -0.2016,
+            "error_y_m": -0.5435,
+            "error_cm": 57.97,
+            "pan_raw": 21042.0,
+            "tilt_raw": 58903.0,
+            "pan_deg": 260.75,
+            "tilt_deg": 186.9,
+            "branch_id": 1,
+            "grazing_deg": 6.76,
+            "sensitivity_m_per_deg": 2.142,
+            "quant_limit_cm": 0.45,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P1",
+            "expected_x": 0.0,
+            "expected_y": 0.0,
+            "predicted_x": -0.001,
+            "predicted_y": 0.023,
+            "error_x_m": -0.0008,
+            "error_y_m": 0.0234,
+            "error_cm": 2.35,
+            "pan_raw": 24882.0,
+            "tilt_raw": 62359.0,
+            "pan_deg": 292.39,
+            "tilt_deg": 201.14,
+            "branch_id": 1,
+            "grazing_deg": 21.1,
+            "sensitivity_m_per_deg": 0.229,
+            "quant_limit_cm": 0.06,
+            "status": "GOOD"
+          },
+          {
+            "point_id": "P2",
+            "expected_x": 20.0,
+            "expected_y": 0.0,
+            "predicted_x": 13.319,
+            "predicted_y": 1.145,
+            "error_x_m": -6.6807,
+            "error_y_m": 1.1448,
+            "error_cm": 677.81,
+            "pan_raw": 22386.0,
+            "tilt_raw": 58583.0,
+            "pan_deg": 271.82,
+            "tilt_deg": 185.58,
+            "branch_id": 1,
+            "grazing_deg": 4.03,
+            "sensitivity_m_per_deg": 6.006,
+            "quant_limit_cm": 1.25,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P3",
+            "expected_x": 20.0,
+            "expected_y": 9.0,
+            "predicted_x": 24.906,
+            "predicted_y": 10.645,
+            "error_x_m": 4.9059,
+            "error_y_m": 1.6453,
+            "error_cm": 517.44,
+            "pan_raw": 20082.0,
+            "tilt_raw": 58007.0,
+            "pan_deg": 252.84,
+            "tilt_deg": 183.21,
+            "branch_id": 1,
+            "grazing_deg": 3.87,
+            "sensitivity_m_per_deg": 6.523,
+            "quant_limit_cm": 1.36,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P4",
+            "expected_x": 0.0,
+            "expected_y": 9.0,
+            "predicted_x": -0.013,
+            "predicted_y": 7.871,
+            "error_x_m": -0.0135,
+            "error_y_m": -1.1292,
+            "error_cm": 112.93,
+            "pan_raw": 15282.0,
+            "tilt_raw": 60375.0,
+            "pan_deg": 213.29,
+            "tilt_deg": 192.96,
+            "branch_id": 1,
+            "grazing_deg": 11.5,
+            "sensitivity_m_per_deg": 0.747,
+            "quant_limit_cm": 0.17,
+            "status": "UNRELIABLE"
+          }
+        ],
+        "warnings": [
+          "Пологие лучи (мин. угол к полу 3.9°, чувствительность до 6.5 м/°) — дальняя зона физически менее точна.",
+          "Перекалибруй / проверь точку «P2» (ошибка 677.8 см превышает физический допуск)."
+        ],
+        "raw_points": [
+          [
+            21042.0,
+            58903.0
+          ],
+          [
+            24882.0,
+            62359.0
+          ],
+          [
+            22386.0,
+            58583.0
+          ],
+          [
+            20082.0,
+            58007.0
+          ],
+          [
+            15282.0,
+            60375.0
+          ]
+        ]
+      },
+      "use_inverse_camera": true
     },
     {
       "id": "lt380_1",
       "name": "LT-380W 1",
       "profile_file": "lt_380w_beam_19r_16ch.json",
       "start_address": 97,
-      "x_m": 0.8,
-      "y_m": 2.5,
+      "x_m": 0.0,
+      "y_m": 1.06,
       "group": "left",
+      "mount": "truss",
       "invert_pan": false,
       "invert_tilt": false,
       "pan_min": 0,
@@ -92,295 +1222,2962 @@
       "tilt_max": 65535,
       "target_u": 0.5,
       "target_v": 0.5,
-      "beam_hex": "#ffcc00"
+      "beam_hex": "#ffffff",
+      "calibration": {
+        "p00": [
+          0,
+          0
+        ],
+        "p10": [
+          65535,
+          0
+        ],
+        "p01": [
+          0,
+          65535
+        ],
+        "p11": [
+          65535,
+          65535
+        ],
+        "pc": [
+          32768,
+          32768
+        ],
+        "calibrated_points": [],
+        "mode": "3d",
+        "z_m": 5.0,
+        "yaw_offset_deg": 0.0,
+        "tilt_offset_deg": 0.0,
+        "ref_az_deg": 0.0,
+        "ref_el_deg": 45.0,
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "invert_pan_3d": false,
+        "invert_tilt_3d": false
+      },
+      "floor_cal": null,
+      "previous_floor_cal": null,
+      "use_inverse_camera": true
     },
     {
       "id": "lt380_2",
       "name": "LT-380W 2",
       "profile_file": "lt_380w_beam_19r_16ch.json",
       "start_address": 113,
-      "x_m": 0.8,
-      "y_m": 6.5,
+      "x_m": 0.015,
+      "y_m": 2.075,
       "group": "left",
+      "mount": "truss",
       "invert_pan": false,
       "invert_tilt": false,
       "pan_min": 0,
       "pan_max": 65535,
       "tilt_min": 0,
       "tilt_max": 65535,
-      "target_u": 0.5,
-      "target_v": 0.5,
-      "beam_hex": "#ffcc00"
+      "target_u": 0.3412,
+      "target_v": 0.4888,
+      "beam_hex": "#ffcc00",
+      "calibration": {
+        "p00": [
+          0,
+          0
+        ],
+        "p10": [
+          65535,
+          0
+        ],
+        "p01": [
+          0,
+          65535
+        ],
+        "p11": [
+          65535,
+          65535
+        ],
+        "pc": [
+          32768,
+          32768
+        ],
+        "calibrated_points": [],
+        "mode": "3d",
+        "z_m": 5.0,
+        "yaw_offset_deg": 0.0,
+        "tilt_offset_deg": 0.0,
+        "ref_az_deg": 0.0,
+        "ref_el_deg": 45.0,
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "invert_pan_3d": false,
+        "invert_tilt_3d": false
+      },
+      "floor_cal": null,
+      "previous_floor_cal": null,
+      "use_inverse_camera": true
     },
     {
       "id": "lt380_3",
       "name": "LT-380W 3",
       "profile_file": "lt_380w_beam_19r_16ch.json",
       "start_address": 129,
-      "x_m": 15.2,
-      "y_m": 2.5,
-      "group": "right",
+      "x_m": 0.225,
+      "y_m": 8.118,
+      "group": "left",
+      "mount": "truss",
       "invert_pan": false,
       "invert_tilt": false,
       "pan_min": 0,
       "pan_max": 65535,
       "tilt_min": 0,
       "tilt_max": 65535,
-      "target_u": 0.5,
-      "target_v": 0.5,
-      "beam_hex": "#ffcc00"
+      "target_u": 0.3412,
+      "target_v": 0.4888,
+      "beam_hex": "#ffcc00",
+      "calibration": {
+        "p00": [
+          0,
+          0
+        ],
+        "p10": [
+          65535,
+          0
+        ],
+        "p01": [
+          0,
+          65535
+        ],
+        "p11": [
+          65535,
+          65535
+        ],
+        "pc": [
+          32768,
+          32768
+        ],
+        "calibrated_points": [],
+        "mode": "3d",
+        "z_m": 5.0,
+        "yaw_offset_deg": 0.0,
+        "tilt_offset_deg": 0.0,
+        "ref_az_deg": 0.0,
+        "ref_el_deg": 45.0,
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "invert_pan_3d": false,
+        "invert_tilt_3d": false
+      },
+      "floor_cal": null,
+      "previous_floor_cal": null,
+      "use_inverse_camera": true
     },
     {
       "id": "lt380_4",
       "name": "LT-380W 4",
       "profile_file": "lt_380w_beam_19r_16ch.json",
       "start_address": 145,
-      "x_m": 15.2,
-      "y_m": 6.5,
-      "group": "right",
+      "x_m": 0.12,
+      "y_m": 6.849,
+      "group": "left",
+      "mount": "truss",
       "invert_pan": false,
       "invert_tilt": false,
       "pan_min": 0,
       "pan_max": 65535,
       "tilt_min": 0,
       "tilt_max": 65535,
-      "target_u": 0.5,
-      "target_v": 0.5,
-      "beam_hex": "#ffcc00"
-    },
-    {
-      "id": "rgbw_1",
-      "name": "RGBW Wash",
-      "profile_file": "rgbw_moving_head_17ch.json",
-      "start_address": 161,
-      "x_m": 8.0,
-      "y_m": 0.6,
-      "group": "front",
-      "invert_pan": false,
-      "invert_tilt": false,
-      "pan_min": 0,
-      "pan_max": 65535,
-      "tilt_min": 0,
-      "tilt_max": 65535,
-      "target_u": 0.5,
-      "target_v": 0.5,
-      "beam_hex": "#ff2d55"
-    },
-    {
-      "id": "k_beam_1",
-      "name": "Beam18 #1",
-      "profile_file": "beam_330_18ch.json",
-      "start_address": 200,
-      "x_m": 1.6,
-      "y_m": 9.2,
-      "group": "back",
-      "invert_pan": false,
-      "invert_tilt": false,
-      "pan_min": 0,
-      "pan_max": 65535,
-      "tilt_min": 0,
-      "tilt_max": 65535,
-      "target_u": 0.5,
-      "target_v": 0.5,
-      "beam_hex": "#34c759"
-    },
-    {
-      "id": "k_beam_2",
-      "name": "Beam18 #2",
-      "profile_file": "beam_330_18ch.json",
-      "start_address": 218,
-      "x_m": 3.2,
-      "y_m": 9.2,
-      "group": "back",
-      "invert_pan": false,
-      "invert_tilt": false,
-      "pan_min": 0,
-      "pan_max": 65535,
-      "tilt_min": 0,
-      "tilt_max": 65535,
-      "target_u": 0.5,
-      "target_v": 0.5,
-      "beam_hex": "#34c759"
-    },
-    {
-      "id": "k_beam_3",
-      "name": "Beam18 #3",
-      "profile_file": "beam_330_18ch.json",
-      "start_address": 236,
-      "x_m": 4.8,
-      "y_m": 9.2,
-      "group": "back",
-      "invert_pan": false,
-      "invert_tilt": false,
-      "pan_min": 0,
-      "pan_max": 65535,
-      "tilt_min": 0,
-      "tilt_max": 65535,
-      "target_u": 0.5,
-      "target_v": 0.5,
-      "beam_hex": "#34c759"
-    },
-    {
-      "id": "k_beam_4",
-      "name": "Beam18 #4",
-      "profile_file": "beam_330_18ch.json",
-      "start_address": 254,
-      "x_m": 6.4,
-      "y_m": 9.2,
-      "group": "back",
-      "invert_pan": false,
-      "invert_tilt": false,
-      "pan_min": 0,
-      "pan_max": 65535,
-      "tilt_min": 0,
-      "tilt_max": 65535,
-      "target_u": 0.5,
-      "target_v": 0.5,
-      "beam_hex": "#34c759"
-    },
-    {
-      "id": "k_beam_5",
-      "name": "Beam18 #5",
-      "profile_file": "beam_330_18ch.json",
-      "start_address": 272,
-      "x_m": 8.0,
-      "y_m": 9.2,
-      "group": "back",
-      "invert_pan": false,
-      "invert_tilt": false,
-      "pan_min": 0,
-      "pan_max": 65535,
-      "tilt_min": 0,
-      "tilt_max": 65535,
-      "target_u": 0.5,
-      "target_v": 0.5,
-      "beam_hex": "#34c759"
-    },
-    {
-      "id": "k_beam_6",
-      "name": "Beam18 #6",
-      "profile_file": "beam_330_18ch.json",
-      "start_address": 290,
-      "x_m": 9.6,
-      "y_m": 9.2,
-      "group": "back",
-      "invert_pan": false,
-      "invert_tilt": false,
-      "pan_min": 0,
-      "pan_max": 65535,
-      "tilt_min": 0,
-      "tilt_max": 65535,
-      "target_u": 0.5,
-      "target_v": 0.5,
-      "beam_hex": "#34c759"
-    },
-    {
-      "id": "k_beam_7",
-      "name": "Beam18 #7",
-      "profile_file": "beam_330_18ch.json",
-      "start_address": 308,
-      "x_m": 11.2,
-      "y_m": 9.2,
-      "group": "back",
-      "invert_pan": false,
-      "invert_tilt": false,
-      "pan_min": 0,
-      "pan_max": 65535,
-      "tilt_min": 0,
-      "tilt_max": 65535,
-      "target_u": 0.5,
-      "target_v": 0.5,
-      "beam_hex": "#34c759"
-    },
-    {
-      "id": "k_beam_8",
-      "name": "Beam18 #8",
-      "profile_file": "beam_330_18ch.json",
-      "start_address": 326,
-      "x_m": 12.8,
-      "y_m": 9.2,
-      "group": "back",
-      "invert_pan": false,
-      "invert_tilt": false,
-      "pan_min": 0,
-      "pan_max": 65535,
-      "tilt_min": 0,
-      "tilt_max": 65535,
-      "target_u": 0.5,
-      "target_v": 0.5,
-      "beam_hex": "#34c759"
-    },
-    {
-      "id": "k_beam_9",
-      "name": "Beam18 #9",
-      "profile_file": "beam_330_18ch.json",
-      "start_address": 344,
-      "x_m": 14.4,
-      "y_m": 9.2,
-      "group": "back",
-      "invert_pan": false,
-      "invert_tilt": false,
-      "pan_min": 0,
-      "pan_max": 65535,
-      "tilt_min": 0,
-      "tilt_max": 65535,
-      "target_u": 0.5,
-      "target_v": 0.5,
-      "beam_hex": "#34c759"
+      "target_u": 0.3412,
+      "target_v": 0.4888,
+      "beam_hex": "#ffcc00",
+      "calibration": {
+        "p00": [
+          0,
+          0
+        ],
+        "p10": [
+          65535,
+          0
+        ],
+        "p01": [
+          0,
+          65535
+        ],
+        "p11": [
+          65535,
+          65535
+        ],
+        "pc": [
+          32768,
+          32768
+        ],
+        "calibrated_points": [],
+        "mode": "3d",
+        "z_m": 5.0,
+        "yaw_offset_deg": 0.0,
+        "tilt_offset_deg": 0.0,
+        "ref_az_deg": 0.0,
+        "ref_el_deg": 45.0,
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "invert_pan_3d": false,
+        "invert_tilt_3d": false
+      },
+      "floor_cal": null,
+      "previous_floor_cal": null,
+      "use_inverse_camera": true
     },
     {
       "id": "b250_1",
       "name": "Beam 250 #1",
       "profile_file": "beam_250_18ch.json",
       "start_address": 401,
-      "x_m": 4.0,
-      "y_m": 4.5,
+      "x_m": 0.0,
+      "y_m": 5.7,
       "group": "left",
+      "mount": "truss",
       "invert_pan": false,
       "invert_tilt": false,
       "pan_min": 0,
       "pan_max": 65535,
       "tilt_min": 0,
       "tilt_max": 65535,
-      "target_u": 0.5,
-      "target_v": 0.5,
-      "beam_hex": "#ff9500"
+      "target_u": 0.4661,
+      "target_v": 0.4655,
+      "beam_hex": "#ff9500",
+      "calibration": {
+        "p00": [
+          0,
+          0
+        ],
+        "p10": [
+          65535,
+          0
+        ],
+        "p01": [
+          0,
+          65535
+        ],
+        "p11": [
+          65535,
+          65535
+        ],
+        "pc": [
+          32768,
+          32768
+        ],
+        "calibrated_points": [],
+        "mode": "3d",
+        "z_m": 5.0,
+        "yaw_offset_deg": 0.0,
+        "tilt_offset_deg": 0.0,
+        "ref_az_deg": 0.0,
+        "ref_el_deg": 45.0,
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "invert_pan_3d": false,
+        "invert_tilt_3d": false
+      },
+      "floor_cal": {
+        "schema_version": 3,
+        "algo_version": "3.0-global-ik-dp",
+        "calibrated_at": "2026-12-07T16:28:26+00:00",
+        "anchor_mode": "global",
+        "anchor_value": 10.0,
+        "is_relative": false,
+        "first_corner_name": "Угол 1 (0, 0)",
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "pan_offset_deg": 96.5963,
+        "tilt_off_deg": 113.8298,
+        "k_pan": 1.0,
+        "k_tilt": 1.0,
+        "sign_pan": -1,
+        "sign_tilt": 1,
+        "mount": "truss",
+        "pan_raw_min": 0.0,
+        "pan_raw_max": 65535.0,
+        "tilt_raw_min": 0.0,
+        "tilt_raw_max": 65535.0,
+        "pan_bits": 8,
+        "tilt_bits": 8,
+        "max_pan_speed_deg_s": 340.0,
+        "max_tilt_speed_deg_s": 250.0,
+        "max_pan_accel_deg_s2": 1200.0,
+        "max_tilt_accel_deg_s2": 1000.0,
+        "pan_lut": null,
+        "tilt_lut": null,
+        "width_m": 20.0,
+        "length_m": 9.0,
+        "gun_x": -5.2563,
+        "gun_y": 7.1586,
+        "gun_h": 10.0,
+        "use_global_frame": true,
+        "center_gun_xy": [
+          0.0,
+          0.0
+        ],
+        "axis_x_gun": [
+          1.0,
+          0.0
+        ],
+        "axis_y_gun": [
+          0.0,
+          1.0
+        ],
+        "status": "DEGRADED",
+        "rms_cm": 131.24,
+        "mae_cm": 121.18,
+        "max_error_cm": 205.43,
+        "rect_error_cm": 205.43,
+        "center_error_cm": 116.56,
+        "point_errors_cm": [
+          116.56,
+          105.01,
+          205.43,
+          130.08,
+          48.84
+        ],
+        "worst_point_idx": 2,
+        "min_grazing_deg": 20.85,
+        "condition_number": 9.34,
+        "unreliable_fraction": 0.6,
+        "param_uncertainties": {
+          "gun_x_m": 0.494,
+          "gun_y_m": 0.5249,
+          "pan_offset_deg": 3.1907,
+          "tilt_off_deg": 1.1754
+        },
+        "observability_notes": [
+          "По 5 точкам калибруются геометрия (Xg, Yg) и нули (pan_offset, tilt_offset); масштаб k_pan=k_tilt=1.0 зафиксирован (для оценки масштаба используйте ≥9 точек)."
+        ],
+        "point_diagnostics": [
+          {
+            "point_id": "C",
+            "expected_x": 10.0,
+            "expected_y": 4.5,
+            "predicted_x": 10.917,
+            "predicted_y": 3.781,
+            "error_x_m": 0.9174,
+            "error_y_m": -0.719,
+            "error_cm": 116.56,
+            "pan_raw": 43059.0,
+            "tilt_raw": 52182.0,
+            "pan_deg": -258.2,
+            "tilt_deg": 328.82,
+            "branch_id": 0,
+            "grazing_deg": 32.85,
+            "sensitivity_m_per_deg": 0.593,
+            "quant_limit_cm": 42.48,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P1",
+            "expected_x": 0.0,
+            "expected_y": 0.0,
+            "predicted_x": 0.332,
+            "predicted_y": 0.996,
+            "error_x_m": 0.3323,
+            "error_y_m": 0.9961,
+            "error_cm": 105.01,
+            "pan_raw": 38690.0,
+            "tilt_raw": 47556.0,
+            "pan_deg": -222.2,
+            "tilt_deg": 309.76,
+            "branch_id": 0,
+            "grazing_deg": 48.39,
+            "sensitivity_m_per_deg": 0.312,
+            "quant_limit_cm": 23.29,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P2",
+            "expected_x": 20.0,
+            "expected_y": 0.0,
+            "predicted_x": 21.478,
+            "predicted_y": -1.426,
+            "error_x_m": 1.4785,
+            "error_y_m": -1.4263,
+            "error_cm": 205.43,
+            "pan_raw": 42330.0,
+            "tilt_raw": 54993.0,
+            "pan_deg": -252.2,
+            "tilt_deg": 340.4,
+            "branch_id": 0,
+            "grazing_deg": 20.85,
+            "sensitivity_m_per_deg": 1.377,
+            "quant_limit_cm": 87.58,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P3",
+            "expected_x": 20.0,
+            "expected_y": 9.0,
+            "predicted_x": 19.841,
+            "predicted_y": 7.709,
+            "error_x_m": -0.1592,
+            "error_y_m": -1.291,
+            "error_cm": 130.08,
+            "pan_raw": 44643.0,
+            "tilt_raw": 54479.0,
+            "pan_deg": -271.26,
+            "tilt_deg": 338.28,
+            "branch_id": 0,
+            "grazing_deg": 21.55,
+            "sensitivity_m_per_deg": 1.294,
+            "quant_limit_cm": 82.95,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P4",
+            "expected_x": 0.0,
+            "expected_y": 9.0,
+            "predicted_x": -0.419,
+            "predicted_y": 8.749,
+            "error_x_m": -0.4188,
+            "error_y_m": -0.2512,
+            "error_cm": 48.84,
+            "pan_raw": 46699.0,
+            "tilt_raw": 44456.0,
+            "pan_deg": -288.2,
+            "tilt_deg": 296.99,
+            "branch_id": 0,
+            "grazing_deg": 60.88,
+            "sensitivity_m_per_deg": 0.229,
+            "quant_limit_cm": 15.89,
+            "status": "DEGRADED"
+          }
+        ],
+        "warnings": [
+          "8-битный прибор (шаг ~2.12°): точность ограничена дискретностью DMX."
+        ],
+        "raw_points": [
+          [
+            43059.0,
+            52182.0
+          ],
+          [
+            38690.0,
+            47556.0
+          ],
+          [
+            42330.0,
+            54993.0
+          ],
+          [
+            44643.0,
+            54479.0
+          ],
+          [
+            46699.0,
+            44456.0
+          ]
+        ]
+      },
+      "previous_floor_cal": null,
+      "use_inverse_camera": true
     },
     {
       "id": "b250_2",
       "name": "Beam 250 #2",
       "profile_file": "beam_250_18ch.json",
       "start_address": 419,
-      "x_m": 8.0,
-      "y_m": 4.5,
-      "group": "front",
+      "x_m": 0.0,
+      "y_m": 3.603,
+      "group": "left",
+      "mount": "truss",
       "invert_pan": false,
       "invert_tilt": false,
       "pan_min": 0,
       "pan_max": 65535,
       "tilt_min": 0,
       "tilt_max": 65535,
-      "target_u": 0.5,
-      "target_v": 0.5,
-      "beam_hex": "#ff9500"
+      "target_u": 0.4661,
+      "target_v": 0.4655,
+      "beam_hex": "#ff9500",
+      "calibration": {
+        "p00": [
+          0,
+          0
+        ],
+        "p10": [
+          65535,
+          0
+        ],
+        "p01": [
+          0,
+          65535
+        ],
+        "p11": [
+          65535,
+          65535
+        ],
+        "pc": [
+          32768,
+          32768
+        ],
+        "calibrated_points": [],
+        "mode": "3d",
+        "z_m": 5.0,
+        "yaw_offset_deg": 0.0,
+        "tilt_offset_deg": 0.0,
+        "ref_az_deg": 0.0,
+        "ref_el_deg": 45.0,
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "invert_pan_3d": false,
+        "invert_tilt_3d": false
+      },
+      "floor_cal": {
+        "schema_version": 3,
+        "algo_version": "3.0-global-ik-dp",
+        "calibrated_at": "2026-12-07T16:22:40+00:00",
+        "anchor_mode": "global",
+        "anchor_value": 10.0,
+        "is_relative": false,
+        "first_corner_name": "Угол 1 (0, 0)",
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "pan_offset_deg": 92.8658,
+        "tilt_off_deg": 154.2562,
+        "k_pan": 1.0,
+        "k_tilt": 1.0,
+        "sign_pan": -1,
+        "sign_tilt": 1,
+        "mount": "truss",
+        "pan_raw_min": 0.0,
+        "pan_raw_max": 65535.0,
+        "tilt_raw_min": 0.0,
+        "tilt_raw_max": 65535.0,
+        "pan_bits": 8,
+        "tilt_bits": 8,
+        "max_pan_speed_deg_s": 340.0,
+        "max_tilt_speed_deg_s": 250.0,
+        "max_pan_accel_deg_s2": 1200.0,
+        "max_tilt_accel_deg_s2": 1000.0,
+        "pan_lut": null,
+        "tilt_lut": null,
+        "width_m": 20.0,
+        "length_m": 9.0,
+        "gun_x": -5.4363,
+        "gun_y": 3.5086,
+        "gun_h": 10.0,
+        "use_global_frame": true,
+        "center_gun_xy": [
+          0.0,
+          0.0
+        ],
+        "axis_x_gun": [
+          1.0,
+          0.0
+        ],
+        "axis_y_gun": [
+          0.0,
+          1.0
+        ],
+        "status": "DEGRADED",
+        "rms_cm": 112.61,
+        "mae_cm": 105.92,
+        "max_error_cm": 178.08,
+        "rect_error_cm": 106.62,
+        "center_error_cm": 178.08,
+        "point_errors_cm": [
+          178.08,
+          66.98,
+          86.56,
+          106.62,
+          91.38
+        ],
+        "worst_point_idx": 0,
+        "min_grazing_deg": 21.02,
+        "condition_number": 9.34,
+        "unreliable_fraction": 0.6,
+        "param_uncertainties": {
+          "gun_x_m": 0.5273,
+          "gun_y_m": 0.606,
+          "pan_offset_deg": 3.5249,
+          "tilt_off_deg": 1.2676
+        },
+        "observability_notes": [
+          "По 5 точкам калибруются геометрия (Xg, Yg) и нули (pan_offset, tilt_offset); масштаб k_pan=k_tilt=1.0 зафиксирован (для оценки масштаба используйте ≥9 точек)."
+        ],
+        "point_diagnostics": [
+          {
+            "point_id": "C",
+            "expected_x": 10.0,
+            "expected_y": 4.5,
+            "predicted_x": 11.702,
+            "predicted_y": 3.975,
+            "error_x_m": 1.7016,
+            "error_y_m": -0.525,
+            "error_cm": 178.08,
+            "pan_raw": 22382.0,
+            "tilt_raw": 13592.0,
+            "pan_deg": -91.56,
+            "tilt_deg": 210.25,
+            "branch_id": 1,
+            "grazing_deg": 32.88,
+            "sensitivity_m_per_deg": 0.592,
+            "quant_limit_cm": 42.42,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P1",
+            "expected_x": 0.0,
+            "expected_y": 0.0,
+            "predicted_x": -0.102,
+            "predicted_y": 0.662,
+            "error_x_m": -0.1023,
+            "error_y_m": 0.6619,
+            "error_cm": 66.98,
+            "pan_raw": 18784.0,
+            "tilt_raw": 20531.0,
+            "pan_deg": -61.91,
+            "tilt_deg": 238.84,
+            "branch_id": 1,
+            "grazing_deg": 57.1,
+            "sensitivity_m_per_deg": 0.248,
+            "quant_limit_cm": 17.74,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P2",
+            "expected_x": 20.0,
+            "expected_y": 0.0,
+            "predicted_x": 20.801,
+            "predicted_y": 0.328,
+            "error_x_m": 0.801,
+            "error_y_m": 0.3281,
+            "error_cm": 86.56,
+            "pan_raw": 21354.0,
+            "tilt_raw": 11279.0,
+            "pan_deg": -83.09,
+            "tilt_deg": 200.72,
+            "branch_id": 1,
+            "grazing_deg": 21.28,
+            "sensitivity_m_per_deg": 1.325,
+            "quant_limit_cm": 84.7,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P3",
+            "expected_x": 20.0,
+            "expected_y": 9.0,
+            "predicted_x": 20.589,
+            "predicted_y": 8.111,
+            "error_x_m": 0.5892,
+            "error_y_m": -0.8886,
+            "error_cm": 106.62,
+            "pan_raw": 23410.0,
+            "tilt_raw": 11279.0,
+            "pan_deg": -100.03,
+            "tilt_deg": 200.72,
+            "branch_id": 1,
+            "grazing_deg": 21.02,
+            "sensitivity_m_per_deg": 1.356,
+            "quant_limit_cm": 86.42,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P4",
+            "expected_x": 0.0,
+            "expected_y": 9.0,
+            "predicted_x": -0.516,
+            "predicted_y": 8.246,
+            "error_x_m": -0.5158,
+            "error_y_m": -0.7543,
+            "error_cm": 91.38,
+            "pan_raw": 27522.0,
+            "tilt_raw": 19760.0,
+            "pan_deg": -133.91,
+            "tilt_deg": 235.67,
+            "branch_id": 1,
+            "grazing_deg": 52.31,
+            "sensitivity_m_per_deg": 0.279,
+            "quant_limit_cm": 20.53,
+            "status": "DEGRADED"
+          }
+        ],
+        "warnings": [
+          "8-битный прибор (шаг ~2.12°): точность ограничена дискретностью DMX."
+        ],
+        "raw_points": [
+          [
+            22382.0,
+            13592.0
+          ],
+          [
+            18784.0,
+            20531.0
+          ],
+          [
+            21354.0,
+            11279.0
+          ],
+          [
+            23410.0,
+            11279.0
+          ],
+          [
+            27522.0,
+            19760.0
+          ]
+        ]
+      },
+      "previous_floor_cal": {
+        "schema_version": 3,
+        "algo_version": "3.0-global-ik-dp",
+        "calibrated_at": "2026-12-07T16:20:51+00:00",
+        "anchor_mode": "global",
+        "anchor_value": 5.5,
+        "is_relative": false,
+        "first_corner_name": "Угол 1 (0, 0)",
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "pan_offset_deg": -93.9944,
+        "tilt_off_deg": 34.7521,
+        "k_pan": 1.0,
+        "k_tilt": 1.0,
+        "sign_pan": -1,
+        "sign_tilt": -1,
+        "mount": "truss",
+        "pan_raw_min": 0.0,
+        "pan_raw_max": 65535.0,
+        "tilt_raw_min": 0.0,
+        "tilt_raw_max": 65535.0,
+        "pan_bits": 8,
+        "tilt_bits": 8,
+        "max_pan_speed_deg_s": 340.0,
+        "max_tilt_speed_deg_s": 250.0,
+        "max_pan_accel_deg_s2": 1200.0,
+        "max_tilt_accel_deg_s2": 1000.0,
+        "pan_lut": null,
+        "tilt_lut": null,
+        "width_m": 20.0,
+        "length_m": 9.0,
+        "gun_x": -4.3697,
+        "gun_y": 1.8844,
+        "gun_h": 5.5,
+        "use_global_frame": true,
+        "center_gun_xy": [
+          0.0,
+          0.0
+        ],
+        "axis_x_gun": [
+          1.0,
+          0.0
+        ],
+        "axis_y_gun": [
+          0.0,
+          1.0
+        ],
+        "status": "DEGRADED",
+        "rms_cm": 196.56,
+        "mae_cm": 158.87,
+        "max_error_cm": 306.49,
+        "rect_error_cm": 306.49,
+        "center_error_cm": 66.17,
+        "point_errors_cm": [
+          66.17,
+          20.79,
+          284.32,
+          116.58,
+          306.49
+        ],
+        "worst_point_idx": 4,
+        "min_grazing_deg": 12.22,
+        "condition_number": 13.56,
+        "unreliable_fraction": 0.6,
+        "param_uncertainties": {
+          "gun_x_m": 0.5743,
+          "gun_y_m": 0.8256,
+          "pan_offset_deg": 6.4864,
+          "tilt_off_deg": 1.4935
+        },
+        "observability_notes": [
+          "По 5 точкам калибруются геометрия (Xg, Yg) и нули (pan_offset, tilt_offset); масштаб k_pan=k_tilt=1.0 зафиксирован (для оценки масштаба используйте ≥9 точек)."
+        ],
+        "point_diagnostics": [
+          {
+            "point_id": "C",
+            "expected_x": 10.0,
+            "expected_y": 4.5,
+            "predicted_x": 9.624,
+            "predicted_y": 3.956,
+            "error_x_m": -0.3761,
+            "error_y_m": -0.5444,
+            "error_cm": 66.17,
+            "pan_raw": 22382.0,
+            "tilt_raw": 13592.0,
+            "pan_deg": -278.42,
+            "tilt_deg": -21.25,
+            "branch_id": 0,
+            "grazing_deg": 20.63,
+            "sensitivity_m_per_deg": 0.773,
+            "quant_limit_cm": 49.02,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P1",
+            "expected_x": 0.0,
+            "expected_y": 0.0,
+            "predicted_x": -0.043,
+            "predicted_y": 0.204,
+            "error_x_m": -0.0425,
+            "error_y_m": 0.2036,
+            "error_cm": 20.79,
+            "pan_raw": 18784.0,
+            "tilt_raw": 20531.0,
+            "pan_deg": -248.77,
+            "tilt_deg": -49.83,
+            "branch_id": 0,
+            "grazing_deg": 49.13,
+            "sensitivity_m_per_deg": 0.168,
+            "quant_limit_cm": 12.5,
+            "status": "GOOD"
+          },
+          {
+            "point_id": "P2",
+            "expected_x": 20.0,
+            "expected_y": 0.0,
+            "predicted_x": 22.15,
+            "predicted_y": 1.861,
+            "error_x_m": 2.1499,
+            "error_y_m": 1.8606,
+            "error_cm": 284.32,
+            "pan_raw": 21354.0,
+            "tilt_raw": 11279.0,
+            "pan_deg": -269.95,
+            "tilt_deg": -11.72,
+            "branch_id": 0,
+            "grazing_deg": 12.68,
+            "sensitivity_m_per_deg": 1.992,
+            "quant_limit_cm": 114.72,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P3",
+            "expected_x": 20.0,
+            "expected_y": 9.0,
+            "predicted_x": 21.006,
+            "predicted_y": 9.589,
+            "error_x_m": 1.006,
+            "error_y_m": 0.5892,
+            "error_cm": 116.58,
+            "pan_raw": 23410.0,
+            "tilt_raw": 11279.0,
+            "pan_deg": -286.89,
+            "tilt_deg": -11.72,
+            "branch_id": 0,
+            "grazing_deg": 12.22,
+            "sensitivity_m_per_deg": 2.141,
+            "quant_limit_cm": 122.69,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P4",
+            "expected_x": 0.0,
+            "expected_y": 9.0,
+            "predicted_x": -0.227,
+            "predicted_y": 5.944,
+            "error_x_m": -0.2275,
+            "error_y_m": -3.0565,
+            "error_cm": 306.49,
+            "pan_raw": 26751.0,
+            "tilt_raw": 18989.0,
+            "pan_deg": -314.42,
+            "tilt_deg": -43.48,
+            "branch_id": 0,
+            "grazing_deg": 33.37,
+            "sensitivity_m_per_deg": 0.317,
+            "quant_limit_cm": 22.81,
+            "status": "UNRELIABLE"
+          }
+        ],
+        "warnings": [
+          "8-битный прибор (шаг ~2.12°): точность ограничена дискретностью DMX.",
+          "Пологие лучи (мин. угол к полу 12.2°, чувствительность до 2.1 м/°) — дальняя зона физически менее точна.",
+          "Перекалибруй / проверь точку «P4» (ошибка 306.5 см превышает физический допуск)."
+        ],
+        "raw_points": [
+          [
+            22382.0,
+            13592.0
+          ],
+          [
+            18784.0,
+            20531.0
+          ],
+          [
+            21354.0,
+            11279.0
+          ],
+          [
+            23410.0,
+            11279.0
+          ],
+          [
+            26751.0,
+            18989.0
+          ]
+        ]
+      },
+      "use_inverse_camera": true
     },
     {
       "id": "b250_3",
       "name": "Beam 250 #3",
       "profile_file": "beam_250_18ch.json",
       "start_address": 437,
-      "x_m": 12.0,
-      "y_m": 4.5,
-      "group": "right",
+      "x_m": 0.0,
+      "y_m": 4.439,
+      "group": "left",
+      "mount": "truss",
       "invert_pan": false,
       "invert_tilt": false,
       "pan_min": 0,
       "pan_max": 65535,
       "tilt_min": 0,
       "tilt_max": 65535,
-      "target_u": 0.5,
-      "target_v": 0.5,
-      "beam_hex": "#ff9500"
+      "target_u": 0.4661,
+      "target_v": 0.4655,
+      "beam_hex": "#ff9500",
+      "calibration": {
+        "p00": [
+          0,
+          0
+        ],
+        "p10": [
+          65535,
+          0
+        ],
+        "p01": [
+          0,
+          65535
+        ],
+        "p11": [
+          65535,
+          65535
+        ],
+        "pc": [
+          32768,
+          32768
+        ],
+        "calibrated_points": [],
+        "mode": "3d",
+        "z_m": 5.0,
+        "yaw_offset_deg": 0.0,
+        "tilt_offset_deg": 0.0,
+        "ref_az_deg": 0.0,
+        "ref_el_deg": 45.0,
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "invert_pan_3d": false,
+        "invert_tilt_3d": false
+      },
+      "floor_cal": {
+        "schema_version": 3,
+        "algo_version": "3.0-global-ik-dp",
+        "calibrated_at": "2026-12-07T16:26:11+00:00",
+        "anchor_mode": "global",
+        "anchor_value": 10.0,
+        "is_relative": false,
+        "first_corner_name": "Угол 1 (0, 0)",
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "pan_offset_deg": 89.7407,
+        "tilt_off_deg": 112.1424,
+        "k_pan": 1.0,
+        "k_tilt": 1.0,
+        "sign_pan": -1,
+        "sign_tilt": 1,
+        "mount": "truss",
+        "pan_raw_min": 0.0,
+        "pan_raw_max": 65535.0,
+        "tilt_raw_min": 0.0,
+        "tilt_raw_max": 65535.0,
+        "pan_bits": 8,
+        "tilt_bits": 8,
+        "max_pan_speed_deg_s": 340.0,
+        "max_tilt_speed_deg_s": 250.0,
+        "max_pan_accel_deg_s2": 1200.0,
+        "max_tilt_accel_deg_s2": 1000.0,
+        "pan_lut": null,
+        "tilt_lut": null,
+        "width_m": 20.0,
+        "length_m": 9.0,
+        "gun_x": -5.9741,
+        "gun_y": 4.2743,
+        "gun_h": 10.0,
+        "use_global_frame": true,
+        "center_gun_xy": [
+          0.0,
+          0.0
+        ],
+        "axis_x_gun": [
+          1.0,
+          0.0
+        ],
+        "axis_y_gun": [
+          0.0,
+          1.0
+        ],
+        "status": "DEGRADED",
+        "rms_cm": 109.46,
+        "mae_cm": 92.56,
+        "max_error_cm": 203.7,
+        "rect_error_cm": 88.41,
+        "center_error_cm": 203.7,
+        "point_errors_cm": [
+          203.7,
+          81.17,
+          45.65,
+          43.88,
+          88.41
+        ],
+        "worst_point_idx": 0,
+        "min_grazing_deg": 20.75,
+        "condition_number": 9.27,
+        "unreliable_fraction": 0.6,
+        "param_uncertainties": {
+          "gun_x_m": 0.5825,
+          "gun_y_m": 0.6857,
+          "pan_offset_deg": 3.7976,
+          "tilt_off_deg": 1.3349
+        },
+        "observability_notes": [
+          "По 5 точкам калибруются геометрия (Xg, Yg) и нули (pan_offset, tilt_offset); масштаб k_pan=k_tilt=1.0 зафиксирован (для оценки масштаба используйте ≥9 точек)."
+        ],
+        "point_diagnostics": [
+          {
+            "point_id": "C",
+            "expected_x": 10.0,
+            "expected_y": 4.5,
+            "predicted_x": 11.984,
+            "predicted_y": 4.96,
+            "error_x_m": 1.9843,
+            "error_y_m": 0.4603,
+            "error_cm": 203.7,
+            "pan_raw": 43924.0,
+            "tilt_raw": 53099.0,
+            "pan_deg": -272.19,
+            "tilt_deg": 330.91,
+            "branch_id": 0,
+            "grazing_deg": 32.04,
+            "sensitivity_m_per_deg": 0.62,
+            "quant_limit_cm": 44.15,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P1",
+            "expected_x": 0.0,
+            "expected_y": 0.0,
+            "predicted_x": -0.389,
+            "predicted_y": 0.712,
+            "error_x_m": -0.3889,
+            "error_y_m": 0.7125,
+            "error_cm": 81.17,
+            "pan_raw": 39711.0,
+            "tilt_raw": 46452.0,
+            "pan_deg": -237.47,
+            "tilt_deg": 303.52,
+            "branch_id": 0,
+            "grazing_deg": 53.7,
+            "sensitivity_m_per_deg": 0.269,
+            "quant_limit_cm": 19.66,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P2",
+            "expected_x": 20.0,
+            "expected_y": 0.0,
+            "predicted_x": 20.456,
+            "predicted_y": -0.022,
+            "error_x_m": 0.456,
+            "error_y_m": -0.022,
+            "error_cm": 45.65,
+            "pan_raw": 42538.0,
+            "tilt_raw": 55190.0,
+            "pan_deg": -260.77,
+            "tilt_deg": 339.52,
+            "branch_id": 0,
+            "grazing_deg": 20.8,
+            "sensitivity_m_per_deg": 1.384,
+            "quant_limit_cm": 87.94,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P3",
+            "expected_x": 20.0,
+            "expected_y": 9.0,
+            "predicted_x": 20.41,
+            "predicted_y": 8.844,
+            "error_x_m": 0.4101,
+            "error_y_m": -0.1561,
+            "error_cm": 43.88,
+            "pan_raw": 44851.0,
+            "tilt_raw": 55190.0,
+            "pan_deg": -279.83,
+            "tilt_deg": 339.52,
+            "branch_id": 0,
+            "grazing_deg": 20.75,
+            "sensitivity_m_per_deg": 1.391,
+            "quant_limit_cm": 88.34,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P4",
+            "expected_x": 0.0,
+            "expected_y": 9.0,
+            "predicted_x": -0.239,
+            "predicted_y": 8.149,
+            "error_x_m": -0.2391,
+            "error_y_m": -0.8511,
+            "error_cm": 88.41,
+            "pan_raw": 47790.0,
+            "tilt_raw": 46735.0,
+            "pan_deg": -304.04,
+            "tilt_deg": 304.69,
+            "branch_id": 0,
+            "grazing_deg": 52.7,
+            "sensitivity_m_per_deg": 0.276,
+            "quant_limit_cm": 20.28,
+            "status": "DEGRADED"
+          }
+        ],
+        "warnings": [
+          "8-битный прибор (шаг ~2.12°): точность ограничена дискретностью DMX.",
+          "Перекалибруй / проверь точку «C» (ошибка 203.7 см превышает физический допуск)."
+        ],
+        "raw_points": [
+          [
+            43924.0,
+            53099.0
+          ],
+          [
+            39711.0,
+            46452.0
+          ],
+          [
+            42538.0,
+            55190.0
+          ],
+          [
+            44851.0,
+            55190.0
+          ],
+          [
+            47790.0,
+            46735.0
+          ]
+        ]
+      },
+      "previous_floor_cal": null,
+      "use_inverse_camera": true
+    },
+    {
+      "id": "k_beam_3",
+      "name": "Beam18 #3",
+      "profile_file": "beam_330_18ch.json",
+      "start_address": 236,
+      "x_m": 20.0,
+      "y_m": 8.953,
+      "group": "right",
+      "mount": "truss",
+      "invert_pan": false,
+      "invert_tilt": false,
+      "pan_min": 0,
+      "pan_max": 65535,
+      "tilt_min": 0,
+      "tilt_max": 65535,
+      "target_u": 0.7123,
+      "target_v": 0.7449,
+      "beam_hex": "#ffffff",
+      "calibration": {
+        "p00": [
+          0,
+          0
+        ],
+        "p10": [
+          65535,
+          0
+        ],
+        "p01": [
+          0,
+          65535
+        ],
+        "p11": [
+          65535,
+          65535
+        ],
+        "pc": [
+          32768,
+          32768
+        ],
+        "calibrated_points": [],
+        "mode": "3d",
+        "z_m": 5.0,
+        "yaw_offset_deg": 0.0,
+        "tilt_offset_deg": 0.0,
+        "ref_az_deg": 0.0,
+        "ref_el_deg": 45.0,
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "invert_pan_3d": false,
+        "invert_tilt_3d": false
+      },
+      "floor_cal": {
+        "schema_version": 3,
+        "algo_version": "3.0-global-ik-dp",
+        "calibrated_at": "2026-12-08T07:33:56+00:00",
+        "anchor_mode": "global",
+        "anchor_value": 7.0,
+        "is_relative": false,
+        "first_corner_name": "Угол 1 (0, 0)",
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "pan_offset_deg": 85.862,
+        "tilt_off_deg": 148.59,
+        "k_pan": 1.0,
+        "k_tilt": 1.0,
+        "sign_pan": -1,
+        "sign_tilt": 1,
+        "mount": "truss",
+        "pan_raw_min": 0.0,
+        "pan_raw_max": 65535.0,
+        "tilt_raw_min": 0.0,
+        "tilt_raw_max": 65535.0,
+        "pan_bits": 16,
+        "tilt_bits": 16,
+        "max_pan_speed_deg_s": 360.0,
+        "max_tilt_speed_deg_s": 270.0,
+        "max_pan_accel_deg_s2": 1200.0,
+        "max_tilt_accel_deg_s2": 1000.0,
+        "pan_lut": null,
+        "tilt_lut": null,
+        "width_m": 20.0,
+        "length_m": 9.0,
+        "gun_x": 21.168,
+        "gun_y": 9.6527,
+        "gun_h": 7.0,
+        "use_global_frame": true,
+        "center_gun_xy": [
+          0.0,
+          0.0
+        ],
+        "axis_x_gun": [
+          1.0,
+          0.0
+        ],
+        "axis_y_gun": [
+          0.0,
+          1.0
+        ],
+        "status": "UNRELIABLE",
+        "rms_cm": 174.85,
+        "mae_cm": 122.04,
+        "max_error_cm": 285.32,
+        "rect_error_cm": 285.32,
+        "center_error_cm": 22.13,
+        "point_errors_cm": [
+          22.13,
+          21.41,
+          265.01,
+          16.34,
+          285.32
+        ],
+        "worst_point_idx": 4,
+        "min_grazing_deg": 16.75,
+        "condition_number": 10.41,
+        "unreliable_fraction": 0.0,
+        "param_uncertainties": {
+          "gun_x_m": 0.3665,
+          "gun_y_m": 0.2534,
+          "pan_offset_deg": 2.1897,
+          "tilt_off_deg": 0.6694
+        },
+        "observability_notes": [
+          "По 5 точкам калибруются геометрия (Xg, Yg) и нули (pan_offset, tilt_offset); масштаб k_pan=k_tilt=1.0 зафиксирован (для оценки масштаба используйте ≥9 точек)."
+        ],
+        "point_diagnostics": [
+          {
+            "point_id": "C",
+            "expected_x": 10.0,
+            "expected_y": 4.5,
+            "predicted_x": 9.779,
+            "predicted_y": 4.51,
+            "error_x_m": -0.2211,
+            "error_y_m": 0.0101,
+            "error_cm": 22.13,
+            "pan_raw": 46137.0,
+            "tilt_raw": 14725.0,
+            "pan_deg": -294.3,
+            "tilt_deg": 209.26,
+            "branch_id": 1,
+            "grazing_deg": 29.65,
+            "sensitivity_m_per_deg": 0.499,
+            "quant_limit_cm": 0.14,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P1",
+            "expected_x": 0.0,
+            "expected_y": 0.0,
+            "predicted_x": 0.21,
+            "predicted_y": -0.044,
+            "error_x_m": 0.2096,
+            "error_y_m": -0.044,
+            "error_cm": 21.41,
+            "pan_raw": 46201.0,
+            "tilt_raw": 11717.0,
+            "pan_deg": -294.83,
+            "tilt_deg": 196.86,
+            "branch_id": 1,
+            "grazing_deg": 16.75,
+            "sensitivity_m_per_deg": 1.472,
+            "quant_limit_cm": 0.35,
+            "status": "GOOD"
+          },
+          {
+            "point_id": "P2",
+            "expected_x": 20.0,
+            "expected_y": 0.0,
+            "predicted_x": 19.935,
+            "predicted_y": 2.649,
+            "error_x_m": -0.0645,
+            "error_y_m": 2.6493,
+            "error_cm": 265.01,
+            "pan_raw": 52899.0,
+            "tilt_raw": 18437.0,
+            "pan_deg": -350.02,
+            "tilt_deg": 224.55,
+            "branch_id": 1,
+            "grazing_deg": 35.75,
+            "sensitivity_m_per_deg": 0.358,
+            "quant_limit_cm": 0.1,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P3",
+            "expected_x": 20.0,
+            "expected_y": 9.0,
+            "predicted_x": 20.163,
+            "predicted_y": 8.984,
+            "error_x_m": 0.1626,
+            "error_y_m": -0.0156,
+            "error_cm": 16.34,
+            "pan_raw": 47267.0,
+            "tilt_raw": 27094.0,
+            "pan_deg": -303.61,
+            "tilt_deg": 260.22,
+            "branch_id": 1,
+            "grazing_deg": 79.18,
+            "sensitivity_m_per_deg": 0.127,
+            "quant_limit_cm": 0.03,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P4",
+            "expected_x": 0.0,
+            "expected_y": 9.0,
+            "predicted_x": -0.104,
+            "predicted_y": 6.149,
+            "error_x_m": -0.1045,
+            "error_y_m": -2.8513,
+            "error_cm": 285.32,
+            "pan_raw": 44323.0,
+            "tilt_raw": 11990.0,
+            "pan_deg": -279.35,
+            "tilt_deg": 197.99,
+            "branch_id": 1,
+            "grazing_deg": 18.29,
+            "sensitivity_m_per_deg": 1.24,
+            "quant_limit_cm": 0.3,
+            "status": "UNRELIABLE"
+          }
+        ],
+        "warnings": [
+          "Перекалибруй / проверь точку «P4» (ошибка 285.3 см превышает физический допуск)."
+        ],
+        "raw_points": [
+          [
+            46137.0,
+            14725.0
+          ],
+          [
+            46201.0,
+            11717.0
+          ],
+          [
+            52899.0,
+            18437.0
+          ],
+          [
+            47267.0,
+            27094.0
+          ],
+          [
+            44323.0,
+            11990.0
+          ]
+        ]
+      },
+      "previous_floor_cal": null,
+      "use_inverse_camera": true
+    },
+    {
+      "id": "k_beam_4",
+      "name": "Beam18 #4",
+      "profile_file": "beam_330_18ch.json",
+      "start_address": 254,
+      "x_m": 20.0,
+      "y_m": 7.2,
+      "group": "right",
+      "mount": "truss",
+      "invert_pan": false,
+      "invert_tilt": false,
+      "pan_min": 0,
+      "pan_max": 65535,
+      "tilt_min": 0,
+      "tilt_max": 65535,
+      "target_u": 0.7123,
+      "target_v": 0.7449,
+      "beam_hex": "#ffffff",
+      "calibration": {
+        "p00": [
+          0,
+          0
+        ],
+        "p10": [
+          65535,
+          0
+        ],
+        "p01": [
+          0,
+          65535
+        ],
+        "p11": [
+          65535,
+          65535
+        ],
+        "pc": [
+          32768,
+          32768
+        ],
+        "calibrated_points": [],
+        "mode": "3d",
+        "z_m": 5.0,
+        "yaw_offset_deg": 0.0,
+        "tilt_offset_deg": 0.0,
+        "ref_az_deg": 0.0,
+        "ref_el_deg": 45.0,
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "invert_pan_3d": false,
+        "invert_tilt_3d": false
+      },
+      "floor_cal": {
+        "schema_version": 3,
+        "algo_version": "3.0-global-ik-dp",
+        "calibrated_at": "2026-12-08T07:30:49+00:00",
+        "anchor_mode": "global",
+        "anchor_value": 7.0,
+        "is_relative": false,
+        "first_corner_name": "Угол 1 (0, 0)",
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "pan_offset_deg": 84.411,
+        "tilt_off_deg": 146.7054,
+        "k_pan": 1.0,
+        "k_tilt": 1.0,
+        "sign_pan": -1,
+        "sign_tilt": 1,
+        "mount": "truss",
+        "pan_raw_min": 0.0,
+        "pan_raw_max": 65535.0,
+        "tilt_raw_min": 0.0,
+        "tilt_raw_max": 65535.0,
+        "pan_bits": 16,
+        "tilt_bits": 16,
+        "max_pan_speed_deg_s": 360.0,
+        "max_tilt_speed_deg_s": 270.0,
+        "max_pan_accel_deg_s2": 1200.0,
+        "max_tilt_accel_deg_s2": 1000.0,
+        "pan_lut": null,
+        "tilt_lut": null,
+        "width_m": 20.0,
+        "length_m": 9.0,
+        "gun_x": 22.2072,
+        "gun_y": 8.7512,
+        "gun_h": 7.0,
+        "use_global_frame": true,
+        "center_gun_xy": [
+          0.0,
+          0.0
+        ],
+        "axis_x_gun": [
+          1.0,
+          0.0
+        ],
+        "axis_y_gun": [
+          0.0,
+          1.0
+        ],
+        "status": "UNRELIABLE",
+        "rms_cm": 144.81,
+        "mae_cm": 110.45,
+        "max_error_cm": 252.55,
+        "rect_error_cm": 252.55,
+        "center_error_cm": 41.3,
+        "point_errors_cm": [
+          41.3,
+          66.76,
+          252.55,
+          4.87,
+          186.75
+        ],
+        "worst_point_idx": 2,
+        "min_grazing_deg": 16.34,
+        "condition_number": 11.53,
+        "unreliable_fraction": 0.0,
+        "param_uncertainties": {
+          "gun_x_m": 0.2567,
+          "gun_y_m": 0.276,
+          "pan_offset_deg": 2.4112,
+          "tilt_off_deg": 0.652
+        },
+        "observability_notes": [
+          "По 5 точкам калибруются геометрия (Xg, Yg) и нули (pan_offset, tilt_offset); масштаб k_pan=k_tilt=1.0 зафиксирован (для оценки масштаба используйте ≥9 точек)."
+        ],
+        "point_diagnostics": [
+          {
+            "point_id": "C",
+            "expected_x": 10.0,
+            "expected_y": 4.5,
+            "predicted_x": 10.403,
+            "predicted_y": 4.589,
+            "error_x_m": 0.4033,
+            "error_y_m": 0.089,
+            "error_cm": 41.3,
+            "pan_raw": 45369.0,
+            "tilt_raw": 15173.0,
+            "pan_deg": -289.42,
+            "tilt_deg": 209.22,
+            "branch_id": 1,
+            "grazing_deg": 28.44,
+            "sensitivity_m_per_deg": 0.539,
+            "quant_limit_cm": 0.14,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P1",
+            "expected_x": 0.0,
+            "expected_y": 0.0,
+            "predicted_x": -0.283,
+            "predicted_y": -0.605,
+            "error_x_m": -0.2827,
+            "error_y_m": -0.6048,
+            "error_cm": 66.76,
+            "pan_raw": 45753.0,
+            "tilt_raw": 11973.0,
+            "pan_deg": -292.59,
+            "tilt_deg": 196.03,
+            "branch_id": 1,
+            "grazing_deg": 16.34,
+            "sensitivity_m_per_deg": 1.543,
+            "quant_limit_cm": 0.36,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P2",
+            "expected_x": 20.0,
+            "expected_y": 0.0,
+            "predicted_x": 19.814,
+            "predicted_y": 2.519,
+            "error_x_m": -0.186,
+            "error_y_m": 2.5187,
+            "error_cm": 252.55,
+            "pan_raw": 51385.0,
+            "tilt_raw": 19333.0,
+            "pan_deg": -338.99,
+            "tilt_deg": 226.36,
+            "branch_id": 1,
+            "grazing_deg": 37.8,
+            "sensitivity_m_per_deg": 0.325,
+            "quant_limit_cm": 0.09,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P3",
+            "expected_x": 20.0,
+            "expected_y": 9.0,
+            "predicted_x": 20.042,
+            "predicted_y": 8.975,
+            "error_x_m": 0.0416,
+            "error_y_m": -0.0254,
+            "error_cm": 4.87,
+            "pan_raw": 42297.0,
+            "tilt_raw": 25733.0,
+            "pan_deg": -264.11,
+            "tilt_deg": 252.72,
+            "branch_id": 1,
+            "grazing_deg": 72.4,
+            "sensitivity_m_per_deg": 0.134,
+            "quant_limit_cm": 0.03,
+            "status": "GOOD"
+          },
+          {
+            "point_id": "P4",
+            "expected_x": 0.0,
+            "expected_y": 9.0,
+            "predicted_x": -0.138,
+            "predicted_y": 7.138,
+            "error_x_m": -0.1377,
+            "error_y_m": -1.8624,
+            "error_cm": 186.75,
+            "pan_raw": 43513.0,
+            "tilt_raw": 12293.0,
+            "pan_deg": -274.13,
+            "tilt_deg": 197.35,
+            "branch_id": 1,
+            "grazing_deg": 17.49,
+            "sensitivity_m_per_deg": 1.352,
+            "quant_limit_cm": 0.32,
+            "status": "UNRELIABLE"
+          }
+        ],
+        "warnings": [
+          "Перекалибруй / проверь точку «P2» (ошибка 252.6 см превышает физический допуск)."
+        ],
+        "raw_points": [
+          [
+            45369.0,
+            15173.0
+          ],
+          [
+            45753.0,
+            11973.0
+          ],
+          [
+            51385.0,
+            19333.0
+          ],
+          [
+            42297.0,
+            25733.0
+          ],
+          [
+            43513.0,
+            12293.0
+          ]
+        ]
+      },
+      "previous_floor_cal": null,
+      "use_inverse_camera": true
+    },
+    {
+      "id": "k_beam_5",
+      "name": "Beam18 #5",
+      "profile_file": "beam_330_18ch.json",
+      "start_address": 272,
+      "x_m": 20.0,
+      "y_m": 5.782,
+      "group": "right",
+      "mount": "truss",
+      "invert_pan": false,
+      "invert_tilt": false,
+      "pan_min": 0,
+      "pan_max": 65535,
+      "tilt_min": 0,
+      "tilt_max": 65535,
+      "target_u": 0.7123,
+      "target_v": 0.7449,
+      "beam_hex": "#ffffff",
+      "calibration": {
+        "p00": [
+          0,
+          0
+        ],
+        "p10": [
+          65535,
+          0
+        ],
+        "p01": [
+          0,
+          65535
+        ],
+        "p11": [
+          65535,
+          65535
+        ],
+        "pc": [
+          32768,
+          32768
+        ],
+        "calibrated_points": [],
+        "mode": "3d",
+        "z_m": 5.0,
+        "yaw_offset_deg": 0.0,
+        "tilt_offset_deg": 0.0,
+        "ref_az_deg": 0.0,
+        "ref_el_deg": 45.0,
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "invert_pan_3d": false,
+        "invert_tilt_3d": false
+      },
+      "floor_cal": {
+        "schema_version": 3,
+        "algo_version": "3.0-global-ik-dp",
+        "calibrated_at": "2026-12-08T07:28:05+00:00",
+        "anchor_mode": "global",
+        "anchor_value": 5.0,
+        "is_relative": false,
+        "first_corner_name": "Угол 1 (0, 0)",
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "pan_offset_deg": 85.0699,
+        "tilt_off_deg": 140.8478,
+        "k_pan": 1.0,
+        "k_tilt": 1.0,
+        "sign_pan": -1,
+        "sign_tilt": 1,
+        "mount": "truss",
+        "pan_raw_min": 0.0,
+        "pan_raw_max": 65535.0,
+        "tilt_raw_min": 0.0,
+        "tilt_raw_max": 65535.0,
+        "pan_bits": 16,
+        "tilt_bits": 16,
+        "max_pan_speed_deg_s": 360.0,
+        "max_tilt_speed_deg_s": 270.0,
+        "max_pan_accel_deg_s2": 1200.0,
+        "max_tilt_accel_deg_s2": 1000.0,
+        "pan_lut": null,
+        "tilt_lut": null,
+        "width_m": 20.0,
+        "length_m": 9.0,
+        "gun_x": 22.3523,
+        "gun_y": 8.0605,
+        "gun_h": 5.0,
+        "use_global_frame": true,
+        "center_gun_xy": [
+          0.0,
+          0.0
+        ],
+        "axis_x_gun": [
+          1.0,
+          0.0
+        ],
+        "axis_y_gun": [
+          0.0,
+          1.0
+        ],
+        "status": "UNRELIABLE",
+        "rms_cm": 261.29,
+        "mae_cm": 220.0,
+        "max_error_cm": 428.71,
+        "rect_error_cm": 428.71,
+        "center_error_cm": 284.56,
+        "point_errors_cm": [
+          284.56,
+          233.99,
+          428.71,
+          5.01,
+          147.72
+        ],
+        "worst_point_idx": 2,
+        "min_grazing_deg": 11.88,
+        "condition_number": 16.4,
+        "unreliable_fraction": 0.0,
+        "param_uncertainties": {
+          "gun_x_m": 0.3826,
+          "gun_y_m": 0.4626,
+          "pan_offset_deg": 5.6217,
+          "tilt_off_deg": 1.1455
+        },
+        "observability_notes": [
+          "По 5 точкам калибруются геометрия (Xg, Yg) и нули (pan_offset, tilt_offset); масштаб k_pan=k_tilt=1.0 зафиксирован (для оценки масштаба используйте ≥9 точек)."
+        ],
+        "point_diagnostics": [
+          {
+            "point_id": "C",
+            "expected_x": 10.0,
+            "expected_y": 4.5,
+            "predicted_x": 12.781,
+            "predicted_y": 5.101,
+            "error_x_m": 2.7814,
+            "error_y_m": 0.601,
+            "error_cm": 284.56,
+            "pan_raw": 45177.0,
+            "tilt_raw": 15941.0,
+            "pan_deg": -287.18,
+            "tilt_deg": 206.52,
+            "branch_id": 1,
+            "grazing_deg": 21.25,
+            "sensitivity_m_per_deg": 0.664,
+            "quant_limit_cm": 0.17,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P1",
+            "expected_x": 0.0,
+            "expected_y": 0.0,
+            "predicted_x": -2.299,
+            "predicted_y": 0.438,
+            "error_x_m": -2.2985,
+            "error_y_m": 0.4379,
+            "error_cm": 233.99,
+            "pan_raw": 45177.0,
+            "tilt_raw": 12165.0,
+            "pan_deg": -287.18,
+            "tilt_deg": 190.97,
+            "branch_id": 1,
+            "grazing_deg": 11.88,
+            "sensitivity_m_per_deg": 2.058,
+            "quant_limit_cm": 0.46,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P2",
+            "expected_x": 20.0,
+            "expected_y": 0.0,
+            "predicted_x": 21.009,
+            "predicted_y": 4.167,
+            "error_x_m": 1.0094,
+            "error_y_m": 4.1665,
+            "error_cm": 428.71,
+            "pan_raw": 51705.0,
+            "tilt_raw": 21765.0,
+            "pan_deg": -340.97,
+            "tilt_deg": 230.52,
+            "branch_id": 1,
+            "grazing_deg": 30.77,
+            "sensitivity_m_per_deg": 0.333,
+            "quant_limit_cm": 0.09,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P3",
+            "expected_x": 20.0,
+            "expected_y": 9.0,
+            "predicted_x": 19.961,
+            "predicted_y": 8.968,
+            "error_x_m": -0.0387,
+            "error_y_m": -0.0319,
+            "error_cm": 5.01,
+            "pan_raw": 40569.0,
+            "tilt_raw": 24773.0,
+            "pan_deg": -249.21,
+            "tilt_deg": 242.91,
+            "branch_id": 1,
+            "grazing_deg": 63.13,
+            "sensitivity_m_per_deg": 0.11,
+            "quant_limit_cm": 0.03,
+            "status": "GOOD"
+          },
+          {
+            "point_id": "P4",
+            "expected_x": 0.0,
+            "expected_y": 9.0,
+            "predicted_x": -0.104,
+            "predicted_y": 7.526,
+            "error_x_m": -0.1042,
+            "error_y_m": -1.4735,
+            "error_cm": 147.72,
+            "pan_raw": 43257.0,
+            "tilt_raw": 12549.0,
+            "pan_deg": -271.36,
+            "tilt_deg": 192.55,
+            "branch_id": 1,
+            "grazing_deg": 12.6,
+            "sensitivity_m_per_deg": 1.834,
+            "quant_limit_cm": 0.41,
+            "status": "UNRELIABLE"
+          }
+        ],
+        "warnings": [
+          "Пологие лучи (мин. угол к полу 11.9°, чувствительность до 2.1 м/°) — дальняя зона физически менее точна.",
+          "Перекалибруй / проверь точку «P2» (ошибка 428.7 см превышает физический допуск)."
+        ],
+        "raw_points": [
+          [
+            45177.0,
+            15941.0
+          ],
+          [
+            45177.0,
+            12165.0
+          ],
+          [
+            51705.0,
+            21765.0
+          ],
+          [
+            40569.0,
+            24773.0
+          ],
+          [
+            43257.0,
+            12549.0
+          ]
+        ]
+      },
+      "previous_floor_cal": null,
+      "use_inverse_camera": true
+    },
+    {
+      "id": "k_beam_6",
+      "name": "Beam18 #6",
+      "profile_file": "beam_330_18ch.json",
+      "start_address": 290,
+      "x_m": 20.0,
+      "y_m": 4.179,
+      "group": "right",
+      "mount": "truss",
+      "invert_pan": false,
+      "invert_tilt": false,
+      "pan_min": 0,
+      "pan_max": 65535,
+      "tilt_min": 0,
+      "tilt_max": 65535,
+      "target_u": 0.7123,
+      "target_v": 0.7449,
+      "beam_hex": "#ffffff",
+      "calibration": {
+        "p00": [
+          0,
+          0
+        ],
+        "p10": [
+          65535,
+          0
+        ],
+        "p01": [
+          0,
+          65535
+        ],
+        "p11": [
+          65535,
+          65535
+        ],
+        "pc": [
+          32768,
+          32768
+        ],
+        "calibrated_points": [],
+        "mode": "3d",
+        "z_m": 5.0,
+        "yaw_offset_deg": 0.0,
+        "tilt_offset_deg": 0.0,
+        "ref_az_deg": 0.0,
+        "ref_el_deg": 45.0,
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "invert_pan_3d": false,
+        "invert_tilt_3d": false
+      },
+      "floor_cal": {
+        "schema_version": 3,
+        "algo_version": "3.0-global-ik-dp",
+        "calibrated_at": "2026-12-08T07:25:26+00:00",
+        "anchor_mode": "global",
+        "anchor_value": 7.0,
+        "is_relative": false,
+        "first_corner_name": "Угол 1 (0, 0)",
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "pan_offset_deg": 94.6237,
+        "tilt_off_deg": 148.0469,
+        "k_pan": 1.0,
+        "k_tilt": 1.0,
+        "sign_pan": -1,
+        "sign_tilt": 1,
+        "mount": "truss",
+        "pan_raw_min": 0.0,
+        "pan_raw_max": 65535.0,
+        "tilt_raw_min": 0.0,
+        "tilt_raw_max": 65535.0,
+        "pan_bits": 16,
+        "tilt_bits": 16,
+        "max_pan_speed_deg_s": 360.0,
+        "max_tilt_speed_deg_s": 270.0,
+        "max_pan_accel_deg_s2": 1200.0,
+        "max_tilt_accel_deg_s2": 1000.0,
+        "pan_lut": null,
+        "tilt_lut": null,
+        "width_m": 20.0,
+        "length_m": 9.0,
+        "gun_x": 21.5447,
+        "gun_y": 3.0298,
+        "gun_h": 7.0,
+        "use_global_frame": true,
+        "center_gun_xy": [
+          0.0,
+          0.0
+        ],
+        "axis_x_gun": [
+          1.0,
+          0.0
+        ],
+        "axis_y_gun": [
+          0.0,
+          1.0
+        ],
+        "status": "UNRELIABLE",
+        "rms_cm": 172.85,
+        "mae_cm": 126.84,
+        "max_error_cm": 313.71,
+        "rect_error_cm": 313.71,
+        "center_error_cm": 81.56,
+        "point_errors_cm": [
+          81.56,
+          209.16,
+          6.96,
+          313.71,
+          22.83
+        ],
+        "worst_point_idx": 3,
+        "min_grazing_deg": 17.39,
+        "condition_number": 10.38,
+        "unreliable_fraction": 0.0,
+        "param_uncertainties": {
+          "gun_x_m": 0.3081,
+          "gun_y_m": 0.3452,
+          "pan_offset_deg": 2.7432,
+          "tilt_off_deg": 0.9913
+        },
+        "observability_notes": [
+          "По 5 точкам калибруются геометрия (Xg, Yg) и нули (pan_offset, tilt_offset); масштаб k_pan=k_tilt=1.0 зафиксирован (для оценки масштаба используйте ≥9 точек)."
+        ],
+        "point_diagnostics": [
+          {
+            "point_id": "C",
+            "expected_x": 10.0,
+            "expected_y": 4.5,
+            "predicted_x": 10.813,
+            "predicted_y": 4.567,
+            "error_x_m": 0.8128,
+            "error_y_m": 0.0668,
+            "error_cm": 81.56,
+            "pan_raw": 43262.0,
+            "tilt_raw": 15729.0,
+            "pan_deg": -261.85,
+            "tilt_deg": 212.85,
+            "branch_id": 1,
+            "grazing_deg": 31.03,
+            "sensitivity_m_per_deg": 0.46,
+            "quant_limit_cm": 0.13,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P1",
+            "expected_x": 0.0,
+            "expected_y": 0.0,
+            "predicted_x": -0.911,
+            "predicted_y": 1.883,
+            "error_x_m": -0.9109,
+            "error_y_m": 1.8828,
+            "error_cm": 209.16,
+            "pan_raw": 44606.0,
+            "tilt_raw": 11953.0,
+            "pan_deg": -272.92,
+            "tilt_deg": 197.29,
+            "branch_id": 1,
+            "grazing_deg": 17.84,
+            "sensitivity_m_per_deg": 1.302,
+            "quant_limit_cm": 0.31,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P2",
+            "expected_x": 20.0,
+            "expected_y": 0.0,
+            "predicted_x": 20.058,
+            "predicted_y": 0.039,
+            "error_x_m": 0.0579,
+            "error_y_m": 0.0387,
+            "error_cm": 6.96,
+            "pan_raw": 51966.0,
+            "tilt_raw": 23409.0,
+            "pan_deg": -333.57,
+            "tilt_deg": 244.49,
+            "branch_id": 1,
+            "grazing_deg": 64.09,
+            "sensitivity_m_per_deg": 0.151,
+            "quant_limit_cm": 0.04,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P3",
+            "expected_x": 20.0,
+            "expected_y": 9.0,
+            "predicted_x": 19.787,
+            "predicted_y": 5.87,
+            "error_x_m": -0.2131,
+            "error_y_m": -3.1298,
+            "error_cm": 313.71,
+            "pan_raw": 37182.0,
+            "tilt_raw": 23409.0,
+            "pan_deg": -211.75,
+            "tilt_deg": 244.49,
+            "branch_id": 1,
+            "grazing_deg": 48.62,
+            "sensitivity_m_per_deg": 0.217,
+            "quant_limit_cm": 0.06,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P4",
+            "expected_x": 0.0,
+            "expected_y": 9.0,
+            "predicted_x": -0.173,
+            "predicted_y": 8.852,
+            "error_x_m": -0.1734,
+            "error_y_m": -0.1485,
+            "error_cm": 22.83,
+            "pan_raw": 42430.0,
+            "tilt_raw": 11953.0,
+            "pan_deg": -254.99,
+            "tilt_deg": 197.29,
+            "branch_id": 1,
+            "grazing_deg": 17.39,
+            "sensitivity_m_per_deg": 1.368,
+            "quant_limit_cm": 0.32,
+            "status": "GOOD"
+          }
+        ],
+        "warnings": [
+          "Перекалибруй / проверь точку «P3» (ошибка 313.7 см превышает физический допуск)."
+        ],
+        "raw_points": [
+          [
+            43262.0,
+            15729.0
+          ],
+          [
+            44606.0,
+            11953.0
+          ],
+          [
+            51966.0,
+            23409.0
+          ],
+          [
+            37182.0,
+            23409.0
+          ],
+          [
+            42430.0,
+            11953.0
+          ]
+        ]
+      },
+      "previous_floor_cal": null,
+      "use_inverse_camera": true
+    },
+    {
+      "id": "k_beam_7",
+      "name": "Beam18 #7",
+      "profile_file": "beam_330_18ch.json",
+      "start_address": 308,
+      "x_m": 20.0,
+      "y_m": 2.914,
+      "group": "back",
+      "mount": "truss",
+      "invert_pan": false,
+      "invert_tilt": false,
+      "pan_min": 0,
+      "pan_max": 65535,
+      "tilt_min": 0,
+      "tilt_max": 65535,
+      "target_u": 0.7123,
+      "target_v": 0.7449,
+      "beam_hex": "#bf5af2",
+      "calibration": {
+        "p00": [
+          0,
+          0
+        ],
+        "p10": [
+          65535,
+          0
+        ],
+        "p01": [
+          0,
+          65535
+        ],
+        "p11": [
+          65535,
+          65535
+        ],
+        "pc": [
+          32768,
+          32768
+        ],
+        "calibrated_points": [],
+        "mode": "3d",
+        "z_m": 5.0,
+        "yaw_offset_deg": 0.0,
+        "tilt_offset_deg": 0.0,
+        "ref_az_deg": 0.0,
+        "ref_el_deg": 45.0,
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "invert_pan_3d": false,
+        "invert_tilt_3d": false
+      },
+      "floor_cal": {
+        "schema_version": 3,
+        "algo_version": "3.0-global-ik-dp",
+        "calibrated_at": "2026-12-08T07:23:05+00:00",
+        "anchor_mode": "global",
+        "anchor_value": 7.0,
+        "is_relative": false,
+        "first_corner_name": "Угол 1 (0, 0)",
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "pan_offset_deg": 93.8431,
+        "tilt_off_deg": 147.0912,
+        "k_pan": 1.0,
+        "k_tilt": 1.0,
+        "sign_pan": -1,
+        "sign_tilt": 1,
+        "mount": "truss",
+        "pan_raw_min": 0.0,
+        "pan_raw_max": 65535.0,
+        "tilt_raw_min": 0.0,
+        "tilt_raw_max": 65535.0,
+        "pan_bits": 16,
+        "tilt_bits": 16,
+        "max_pan_speed_deg_s": 360.0,
+        "max_tilt_speed_deg_s": 270.0,
+        "max_pan_accel_deg_s2": 1200.0,
+        "max_tilt_accel_deg_s2": 1000.0,
+        "pan_lut": null,
+        "tilt_lut": null,
+        "width_m": 20.0,
+        "length_m": 9.0,
+        "gun_x": 21.4732,
+        "gun_y": 1.041,
+        "gun_h": 7.0,
+        "use_global_frame": true,
+        "center_gun_xy": [
+          0.0,
+          0.0
+        ],
+        "axis_x_gun": [
+          1.0,
+          0.0
+        ],
+        "axis_y_gun": [
+          0.0,
+          1.0
+        ],
+        "status": "UNRELIABLE",
+        "rms_cm": 215.29,
+        "mae_cm": 151.96,
+        "max_error_cm": 367.87,
+        "rect_error_cm": 367.87,
+        "center_error_cm": 52.2,
+        "point_errors_cm": [
+          52.2,
+          304.71,
+          6.77,
+          367.87,
+          28.25
+        ],
+        "worst_point_idx": 3,
+        "min_grazing_deg": 17.0,
+        "condition_number": 13.38,
+        "unreliable_fraction": 0.0,
+        "param_uncertainties": {
+          "gun_x_m": 0.3142,
+          "gun_y_m": 0.3357,
+          "pan_offset_deg": 3.3115,
+          "tilt_off_deg": 0.9767
+        },
+        "observability_notes": [
+          "По 5 точкам калибруются геометрия (Xg, Yg) и нули (pan_offset, tilt_offset); масштаб k_pan=k_tilt=1.0 зафиксирован (для оценки масштаба используйте ≥9 точек)."
+        ],
+        "point_diagnostics": [
+          {
+            "point_id": "C",
+            "expected_x": 10.0,
+            "expected_y": 4.5,
+            "predicted_x": 10.035,
+            "predicted_y": 3.979,
+            "error_x_m": 0.0353,
+            "error_y_m": -0.5208,
+            "error_cm": 52.2,
+            "pan_raw": 42408.0,
+            "tilt_raw": 15429.0,
+            "pan_deg": -255.59,
+            "tilt_deg": 210.66,
+            "branch_id": 1,
+            "grazing_deg": 30.29,
+            "sensitivity_m_per_deg": 0.48,
+            "quant_limit_cm": 0.13,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P1",
+            "expected_x": 0.0,
+            "expected_y": 0.0,
+            "predicted_x": -2.129,
+            "predicted_y": 2.18,
+            "error_x_m": -2.1286,
+            "error_y_m": 2.1803,
+            "error_cm": 304.71,
+            "pan_raw": 43821.0,
+            "tilt_raw": 11993.0,
+            "pan_deg": -267.24,
+            "tilt_deg": 196.5,
+            "branch_id": 1,
+            "grazing_deg": 18.04,
+            "sensitivity_m_per_deg": 1.275,
+            "quant_limit_cm": 0.3,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P2",
+            "expected_x": 20.0,
+            "expected_y": 0.0,
+            "predicted_x": 19.964,
+            "predicted_y": 0.057,
+            "error_x_m": -0.0364,
+            "error_y_m": 0.0571,
+            "error_cm": 6.77,
+            "pan_raw": 48173.0,
+            "tilt_raw": 26329.0,
+            "pan_deg": -303.1,
+            "tilt_deg": 255.56,
+            "branch_id": 1,
+            "grazing_deg": 75.55,
+            "sensitivity_m_per_deg": 0.13,
+            "quant_limit_cm": 0.03,
+            "status": "DEGRADED"
+          },
+          {
+            "point_id": "P3",
+            "expected_x": 20.0,
+            "expected_y": 9.0,
+            "predicted_x": 20.155,
+            "predicted_y": 5.325,
+            "error_x_m": 0.1555,
+            "error_y_m": -3.6755,
+            "error_cm": 367.87,
+            "pan_raw": 35309.0,
+            "tilt_raw": 21913.0,
+            "pan_deg": -197.1,
+            "tilt_deg": 237.37,
+            "branch_id": 1,
+            "grazing_deg": 40.85,
+            "sensitivity_m_per_deg": 0.286,
+            "quant_limit_cm": 0.08,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P4",
+            "expected_x": 0.0,
+            "expected_y": 9.0,
+            "predicted_x": -0.052,
+            "predicted_y": 8.722,
+            "error_x_m": -0.0521,
+            "error_y_m": -0.2777,
+            "error_cm": 28.25,
+            "pan_raw": 41773.0,
+            "tilt_raw": 12121.0,
+            "pan_deg": -250.36,
+            "tilt_deg": 197.03,
+            "branch_id": 1,
+            "grazing_deg": 17.0,
+            "sensitivity_m_per_deg": 1.43,
+            "quant_limit_cm": 0.34,
+            "status": "GOOD"
+          }
+        ],
+        "warnings": [
+          "Перекалибруй / проверь точку «P3» (ошибка 367.9 см превышает физический допуск)."
+        ],
+        "raw_points": [
+          [
+            42408.0,
+            15429.0
+          ],
+          [
+            43821.0,
+            11993.0
+          ],
+          [
+            48173.0,
+            26329.0
+          ],
+          [
+            35309.0,
+            21913.0
+          ],
+          [
+            41773.0,
+            12121.0
+          ]
+        ]
+      },
+      "previous_floor_cal": null,
+      "use_inverse_camera": true
+    },
+    {
+      "id": "k_beam_8",
+      "name": "Beam18 #8",
+      "profile_file": "beam_330_18ch.json",
+      "start_address": 326,
+      "x_m": 20.0,
+      "y_m": 1.313,
+      "group": "back",
+      "mount": "truss",
+      "invert_pan": false,
+      "invert_tilt": false,
+      "pan_min": 0,
+      "pan_max": 65535,
+      "tilt_min": 0,
+      "tilt_max": 65535,
+      "target_u": 0.7123,
+      "target_v": 0.7449,
+      "beam_hex": "#ffffff",
+      "calibration": {
+        "p00": [
+          0,
+          0
+        ],
+        "p10": [
+          65535,
+          0
+        ],
+        "p01": [
+          0,
+          65535
+        ],
+        "p11": [
+          65535,
+          65535
+        ],
+        "pc": [
+          32768,
+          32768
+        ],
+        "calibrated_points": [],
+        "mode": "3d",
+        "z_m": 5.0,
+        "yaw_offset_deg": 0.0,
+        "tilt_offset_deg": 0.0,
+        "ref_az_deg": 0.0,
+        "ref_el_deg": 45.0,
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "invert_pan_3d": false,
+        "invert_tilt_3d": false
+      },
+      "floor_cal": {
+        "schema_version": 3,
+        "algo_version": "3.0-global-ik-dp",
+        "calibrated_at": "2026-12-08T07:17:44+00:00",
+        "anchor_mode": "global",
+        "anchor_value": 7.0,
+        "is_relative": false,
+        "first_corner_name": "Угол 1 (0, 0)",
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "pan_offset_deg": -83.6595,
+        "tilt_off_deg": 33.4208,
+        "k_pan": 1.0,
+        "k_tilt": 1.0,
+        "sign_pan": -1,
+        "sign_tilt": -1,
+        "mount": "truss",
+        "pan_raw_min": 0.0,
+        "pan_raw_max": 65535.0,
+        "tilt_raw_min": 0.0,
+        "tilt_raw_max": 65535.0,
+        "pan_bits": 16,
+        "tilt_bits": 16,
+        "max_pan_speed_deg_s": 360.0,
+        "max_tilt_speed_deg_s": 270.0,
+        "max_pan_accel_deg_s2": 1200.0,
+        "max_tilt_accel_deg_s2": 1000.0,
+        "pan_lut": null,
+        "tilt_lut": null,
+        "width_m": 20.0,
+        "length_m": 9.0,
+        "gun_x": 21.8773,
+        "gun_y": 0.0334,
+        "gun_h": 7.0,
+        "use_global_frame": true,
+        "center_gun_xy": [
+          0.0,
+          0.0
+        ],
+        "axis_x_gun": [
+          1.0,
+          0.0
+        ],
+        "axis_y_gun": [
+          0.0,
+          1.0
+        ],
+        "status": "UNRELIABLE",
+        "rms_cm": 182.95,
+        "mae_cm": 143.39,
+        "max_error_cm": 286.8,
+        "rect_error_cm": 286.8,
+        "center_error_cm": 76.27,
+        "point_errors_cm": [
+          76.27,
+          270.22,
+          4.71,
+          286.8,
+          78.97
+        ],
+        "worst_point_idx": 3,
+        "min_grazing_deg": 16.49,
+        "condition_number": 14.27,
+        "unreliable_fraction": 0.0,
+        "param_uncertainties": {
+          "gun_x_m": 0.2708,
+          "gun_y_m": 0.289,
+          "pan_offset_deg": 2.9437,
+          "tilt_off_deg": 0.7267
+        },
+        "observability_notes": [
+          "По 5 точкам калибруются геометрия (Xg, Yg) и нули (pan_offset, tilt_offset); масштаб k_pan=k_tilt=1.0 зафиксирован (для оценки масштаба используйте ≥9 точек)."
+        ],
+        "point_diagnostics": [
+          {
+            "point_id": "C",
+            "expected_x": 10.0,
+            "expected_y": 4.5,
+            "predicted_x": 10.713,
+            "predicted_y": 4.229,
+            "error_x_m": 0.7128,
+            "error_y_m": -0.2712,
+            "error_cm": 76.27,
+            "pan_raw": 41960.0,
+            "tilt_raw": 15493.0,
+            "pan_deg": -429.4,
+            "tilt_deg": -30.41,
+            "branch_id": 0,
+            "grazing_deg": 28.88,
+            "sensitivity_m_per_deg": 0.524,
+            "quant_limit_cm": 0.14,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P1",
+            "expected_x": 0.0,
+            "expected_y": 0.0,
+            "predicted_x": -0.178,
+            "predicted_y": 2.696,
+            "error_x_m": -0.1782,
+            "error_y_m": 2.6963,
+            "error_cm": 270.22,
+            "pan_raw": 43624.0,
+            "tilt_raw": 12357.0,
+            "pan_deg": -443.12,
+            "tilt_deg": -17.49,
+            "branch_id": 0,
+            "grazing_deg": 17.74,
+            "sensitivity_m_per_deg": 1.316,
+            "quant_limit_cm": 0.31,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P2",
+            "expected_x": 20.0,
+            "expected_y": 0.0,
+            "predicted_x": 20.032,
+            "predicted_y": 0.034,
+            "error_x_m": 0.0323,
+            "error_y_m": 0.0343,
+            "error_cm": 4.71,
+            "pan_raw": 44456.0,
+            "tilt_raw": 26373.0,
+            "pan_deg": -449.97,
+            "tilt_deg": -75.23,
+            "branch_id": 0,
+            "grazing_deg": 74.99,
+            "sensitivity_m_per_deg": 0.131,
+            "quant_limit_cm": 0.03,
+            "status": "GOOD"
+          },
+          {
+            "point_id": "P3",
+            "expected_x": 20.0,
+            "expected_y": 9.0,
+            "predicted_x": 19.928,
+            "predicted_y": 6.133,
+            "error_x_m": -0.0722,
+            "error_y_m": -2.8671,
+            "error_cm": 286.8,
+            "pan_raw": 35688.0,
+            "tilt_raw": 19653.0,
+            "pan_deg": -377.72,
+            "tilt_deg": -47.55,
+            "branch_id": 0,
+            "grazing_deg": 37.38,
+            "sensitivity_m_per_deg": 0.331,
+            "quant_limit_cm": 0.09,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P4",
+            "expected_x": 0.0,
+            "expected_y": 9.0,
+            "predicted_x": -0.217,
+            "predicted_y": 9.759,
+            "error_x_m": -0.2166,
+            "error_y_m": 0.7594,
+            "error_cm": 78.97,
+            "pan_raw": 41576.0,
+            "tilt_raw": 12037.0,
+            "pan_deg": -426.24,
+            "tilt_deg": -16.17,
+            "branch_id": 0,
+            "grazing_deg": 16.49,
+            "sensitivity_m_per_deg": 1.516,
+            "quant_limit_cm": 0.36,
+            "status": "UNRELIABLE"
+          }
+        ],
+        "warnings": [
+          "Перекалибруй / проверь точку «P3» (ошибка 286.8 см превышает физический допуск)."
+        ],
+        "raw_points": [
+          [
+            41960.0,
+            15493.0
+          ],
+          [
+            43624.0,
+            12357.0
+          ],
+          [
+            44456.0,
+            26373.0
+          ],
+          [
+            35688.0,
+            19653.0
+          ],
+          [
+            41576.0,
+            12037.0
+          ]
+        ]
+      },
+      "previous_floor_cal": null,
+      "use_inverse_camera": true
+    },
+    {
+      "id": "k_beam_9",
+      "name": "Beam18 #9",
+      "profile_file": "beam_330_18ch.json",
+      "start_address": 344,
+      "x_m": 20.0,
+      "y_m": 0.0,
+      "group": "back",
+      "mount": "truss",
+      "invert_pan": false,
+      "invert_tilt": false,
+      "pan_min": 0,
+      "pan_max": 65535,
+      "tilt_min": 0,
+      "tilt_max": 65535,
+      "target_u": 0.7123,
+      "target_v": 0.7449,
+      "beam_hex": "#bf5af2",
+      "calibration": {
+        "p00": [
+          0,
+          0
+        ],
+        "p10": [
+          65535,
+          0
+        ],
+        "p01": [
+          0,
+          65535
+        ],
+        "p11": [
+          65535,
+          65535
+        ],
+        "pc": [
+          32768,
+          32768
+        ],
+        "calibrated_points": [],
+        "mode": "3d",
+        "z_m": 5.0,
+        "yaw_offset_deg": 0.0,
+        "tilt_offset_deg": 0.0,
+        "ref_az_deg": 0.0,
+        "ref_el_deg": 45.0,
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "invert_pan_3d": false,
+        "invert_tilt_3d": false
+      },
+      "floor_cal": {
+        "schema_version": 3,
+        "algo_version": "3.0-global-ik-dp",
+        "calibrated_at": "2026-12-08T07:14:45+00:00",
+        "anchor_mode": "global",
+        "anchor_value": 7.0,
+        "is_relative": false,
+        "first_corner_name": "Угол 1 (0, 0)",
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "pan_offset_deg": 94.7746,
+        "tilt_off_deg": 145.9685,
+        "k_pan": 1.0,
+        "k_tilt": 1.0,
+        "sign_pan": -1,
+        "sign_tilt": 1,
+        "mount": "truss",
+        "pan_raw_min": 0.0,
+        "pan_raw_max": 65535.0,
+        "tilt_raw_min": 0.0,
+        "tilt_raw_max": 65535.0,
+        "pan_bits": 16,
+        "tilt_bits": 16,
+        "max_pan_speed_deg_s": 360.0,
+        "max_tilt_speed_deg_s": 270.0,
+        "max_pan_accel_deg_s2": 1200.0,
+        "max_tilt_accel_deg_s2": 1000.0,
+        "pan_lut": null,
+        "tilt_lut": null,
+        "width_m": 20.0,
+        "length_m": 9.0,
+        "gun_x": 22.1692,
+        "gun_y": -0.4425,
+        "gun_h": 7.0,
+        "use_global_frame": true,
+        "center_gun_xy": [
+          0.0,
+          0.0
+        ],
+        "axis_x_gun": [
+          1.0,
+          0.0
+        ],
+        "axis_y_gun": [
+          0.0,
+          1.0
+        ],
+        "status": "UNRELIABLE",
+        "rms_cm": 143.93,
+        "mae_cm": 113.58,
+        "max_error_cm": 233.76,
+        "rect_error_cm": 233.76,
+        "center_error_cm": 134.76,
+        "point_errors_cm": [
+          134.76,
+          233.76,
+          4.86,
+          174.2,
+          20.34
+        ],
+        "worst_point_idx": 1,
+        "min_grazing_deg": 16.2,
+        "condition_number": 11.15,
+        "unreliable_fraction": 0.0,
+        "param_uncertainties": {
+          "gun_x_m": 0.2437,
+          "gun_y_m": 0.2468,
+          "pan_offset_deg": 2.015,
+          "tilt_off_deg": 0.6351
+        },
+        "observability_notes": [
+          "По 5 точкам калибруются геометрия (Xg, Yg) и нули (pan_offset, tilt_offset); масштаб k_pan=k_tilt=1.0 зафиксирован (для оценки масштаба используйте ≥9 точек)."
+        ],
+        "point_diagnostics": [
+          {
+            "point_id": "C",
+            "expected_x": 10.0,
+            "expected_y": 4.5,
+            "predicted_x": 11.338,
+            "predicted_y": 4.344,
+            "error_x_m": 1.3385,
+            "error_y_m": -0.1561,
+            "error_cm": 134.76,
+            "pan_raw": 41376.0,
+            "tilt_raw": 15685.0,
+            "pan_deg": -246.16,
+            "tilt_deg": 210.59,
+            "branch_id": 1,
+            "grazing_deg": 28.06,
+            "sensitivity_m_per_deg": 0.552,
+            "quant_limit_cm": 0.15,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P1",
+            "expected_x": 0.0,
+            "expected_y": 0.0,
+            "predicted_x": -0.357,
+            "predicted_y": 2.31,
+            "error_x_m": -0.3575,
+            "error_y_m": 2.3101,
+            "error_cm": 233.76,
+            "pan_raw": 43424.0,
+            "tilt_raw": 12421.0,
+            "pan_deg": -263.03,
+            "tilt_deg": 197.14,
+            "branch_id": 1,
+            "grazing_deg": 17.52,
+            "sensitivity_m_per_deg": 1.348,
+            "quant_limit_cm": 0.32,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P2",
+            "expected_x": 20.0,
+            "expected_y": 0.0,
+            "predicted_x": 20.019,
+            "predicted_y": 0.045,
+            "error_x_m": 0.0186,
+            "error_y_m": 0.0449,
+            "error_cm": 4.86,
+            "pan_raw": 42720.0,
+            "tilt_raw": 25861.0,
+            "pan_deg": -257.23,
+            "tilt_deg": 252.51,
+            "branch_id": 1,
+            "grazing_deg": 72.45,
+            "sensitivity_m_per_deg": 0.134,
+            "quant_limit_cm": 0.03,
+            "status": "GOOD"
+          },
+          {
+            "point_id": "P3",
+            "expected_x": 20.0,
+            "expected_y": 9.0,
+            "predicted_x": 19.952,
+            "predicted_y": 7.259,
+            "error_x_m": -0.0477,
+            "error_y_m": -1.7414,
+            "error_cm": 174.2,
+            "pan_raw": 35296.0,
+            "tilt_raw": 18245.0,
+            "pan_deg": -196.06,
+            "tilt_deg": 221.14,
+            "branch_id": 1,
+            "grazing_deg": 35.85,
+            "sensitivity_m_per_deg": 0.356,
+            "quant_limit_cm": 0.1,
+            "status": "UNRELIABLE"
+          },
+          {
+            "point_id": "P4",
+            "expected_x": 0.0,
+            "expected_y": 9.0,
+            "predicted_x": -0.121,
+            "predicted_y": 9.164,
+            "error_x_m": -0.1208,
+            "error_y_m": 0.1637,
+            "error_cm": 20.34,
+            "pan_raw": 41440.0,
+            "tilt_raw": 12165.0,
+            "pan_deg": -246.69,
+            "tilt_deg": 196.09,
+            "branch_id": 1,
+            "grazing_deg": 16.2,
+            "sensitivity_m_per_deg": 1.57,
+            "quant_limit_cm": 0.37,
+            "status": "GOOD"
+          }
+        ],
+        "warnings": [
+          "Перекалибруй / проверь точку «P1» (ошибка 233.8 см превышает физический допуск)."
+        ],
+        "raw_points": [
+          [
+            41376.0,
+            15685.0
+          ],
+          [
+            43424.0,
+            12421.0
+          ],
+          [
+            42720.0,
+            25861.0
+          ],
+          [
+            35296.0,
+            18245.0
+          ],
+          [
+            41440.0,
+            12165.0
+          ]
+        ]
+      },
+      "previous_floor_cal": null,
+      "use_inverse_camera": true
+    },
+    {
+      "id": "rgbw_1",
+      "name": "Лазер",
+      "profile_file": "rgbw_moving_head_17ch.json",
+      "start_address": 161,
+      "x_m": 10.0,
+      "y_m": 9.0,
+      "group": "back",
+      "mount": "floor",
+      "invert_pan": false,
+      "invert_tilt": false,
+      "pan_min": 0,
+      "pan_max": 65535,
+      "tilt_min": 0,
+      "tilt_max": 65535,
+      "target_u": 0.6001,
+      "target_v": 0.5537,
+      "beam_hex": "#ff3b30",
+      "calibration": {
+        "p00": [
+          0,
+          0
+        ],
+        "p10": [
+          65535,
+          0
+        ],
+        "p01": [
+          0,
+          65535
+        ],
+        "p11": [
+          65535,
+          65535
+        ],
+        "pc": [
+          32768,
+          32768
+        ],
+        "calibrated_points": [],
+        "mode": "3d",
+        "z_m": 5.0,
+        "yaw_offset_deg": 0.0,
+        "tilt_offset_deg": 0.0,
+        "ref_az_deg": 0.0,
+        "ref_el_deg": 45.0,
+        "pan_range_deg": 540.0,
+        "tilt_range_deg": 270.0,
+        "invert_pan_3d": false,
+        "invert_tilt_3d": false
+      },
+      "floor_cal": null,
+      "previous_floor_cal": null,
+      "use_inverse_camera": false
     }
   ]
 }

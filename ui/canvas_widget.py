@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QBrush,
     QColor,
@@ -59,25 +59,31 @@ class FixtureItem(QGraphicsObject):
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget | None = None) -> None:
         selected = self.isSelected()
-        ring_color = QColor("#ffd60a") if selected else QColor("#8e96a8")
+        is_floor = self.placement.mount == "floor"
+        base_ring = QColor("#34c759") if is_floor else QColor("#5ac8fa")
+        ring_color = QColor("#ffd60a") if selected else base_ring
         fill_color = QColor(self.placement.beam_hex)
         fill_color.setAlpha(220)
 
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QPen(ring_color, 2.5 if selected else 1.5))
+        painter.setPen(QPen(ring_color, 2.8 if selected else 1.8))
         painter.setBrush(QBrush(QColor("#1e2430")))
-        painter.drawEllipse(QPointF(0, 0), 14, 14)
+        if is_floor:
+            painter.drawRoundedRect(QRectF(-13, -13, 26, 26), 4, 4)
+        else:
+            painter.drawEllipse(QPointF(0, 0), 14, 14)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(fill_color))
-        painter.drawEllipse(QPointF(0, 0), 7, 7)
+        painter.drawEllipse(QPointF(0, 0), 6.5, 6.5)
 
         painter.setPen(QColor("#e5e9f0"))
         font = QFont("Sans Serif", 8)
         font.setBold(selected)
         painter.setFont(font)
-        label = f"{self.placement.name}\n@{self.placement.start_address}"
-        painter.drawText(QRectF(-34, 13, 68, 28), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, label)
+        prefix = "⬇" if is_floor else "⬆"
+        label = f"{prefix}{self.placement.name}\n@{self.placement.start_address}"
+        painter.drawText(QRectF(-38, 14, 76, 28), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, label)
 
     def itemChange(self, change: QGraphicsItem.GraphicsItemChange, value: object) -> object:
         if change == QGraphicsItem.GraphicsItemChange.ItemPositionChange and not self._updating_pos:
@@ -103,6 +109,8 @@ class StageScene(QGraphicsScene):
         self.blackout = False
         self.drawn_points: list[PointUV] = []
         self.path_closed = True
+        self.active_paths: list[tuple[list[PointUV], bool]] = []
+        self.profile_filter: str | None = None
         self.calibration_marker: PointUV | None = None
         self._bg_pixmap: QPixmap | None = None
 
@@ -149,14 +157,52 @@ class StageScene(QGraphicsScene):
                 painter.setPen(label_pen)
                 painter.drawText(QPointF(-28, y + 4), f"{ym}m")
 
-        painter.setPen(QPen(QColor("#3e4c63"), 2.0))
+        painter.setPen(QPen(QColor("#4a9eff"), 2.2))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRect(stage_rect)
+
+        # Canvas (0..1, 0..1) IS strictly the Dancefloor; architectural context sits around its 4 borders
+        if self._bg_pixmap is None:
+            zfont = QFont("Sans Serif", 12, QFont.Weight.Bold)
+            painter.setFont(zfont)
+            painter.setPen(QColor(255, 255, 255, 36))
+            painter.drawText(stage_rect, Qt.AlignmentFlag.AlignCenter, "ТАНЦПОЛ")
+
+            # Subtle center crosshair inside dancefloor
+            cx, cy = w * 0.5, h * 0.5
+            painter.setPen(QPen(QColor(255, 214, 10, 55), 1.2, Qt.PenStyle.DashLine))
+            painter.drawLine(QPointF(cx - 18, cy), QPointF(cx + 18, cy))
+            painter.drawLine(QPointF(cx, cy - 18), QPointF(cx, cy + 18))
+
+        # Fixed Aziya Hall perimeter labels: Forward=Right (Молодожены), Back=Left (LED), Left=Top (Выход), Right=Bottom (Лазер)
+        efont = QFont("Sans Serif", 9, QFont.Weight.Bold)
+        painter.setFont(efont)
+        for text, r, color in (
+            ("▲ ЛЕВО  (ВХОД – ВЫХОД)", QRectF(0, -30, w, 20), "#8e96a8"),
+            ("▼ ПРАВО  (ЛАЗЕР)", QRectF(0, h + 10, w, 20), "#ff6961"),
+            ("◀ НАЗАД\nLED / ФЕРМА", QRectF(-105, h / 2 - 22, 98, 44), "#8e96a8"),
+            ("▶ ВПЕРЁД\nМОЛОДОЖЕНЫ", QRectF(w + 7, h / 2 - 22, 105, 44), "#ffd60a"),
+        ):
+            painter.setPen(QColor(color))
+            painter.drawText(r, Qt.AlignmentFlag.AlignCenter, text)
 
     def drawForeground(self, painter: QPainter, rect: QRectF) -> None:
         w = self.venue.width_m * PX_PER_M
         h = self.venue.depth_m * PX_PER_M
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        # Independent saved/active group paths
+        for pts, closed in self.active_paths:
+            if len(pts) < 2:
+                continue
+            p = QPainterPath(QPointF(pts[0][0] * w, pts[0][1] * h))
+            for u, v in pts[1:]:
+                p.lineTo(u * w, v * h)
+            if closed:
+                p.closeSubpath()
+            painter.setPen(QPen(QColor(191, 90, 242, 145), 1.8, Qt.PenStyle.DashLine))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawPath(p)
 
         # Drawn trajectory overlay
         if len(self.drawn_points) >= 2:
@@ -183,6 +229,8 @@ class StageScene(QGraphicsScene):
             return
 
         for pl in self.venue.fixtures:
+            if self.profile_filter and pl.profile_file != self.profile_filter:
+                continue
             fx = self.fixtures_map.get(pl.id)
             dim_ratio = (fx.dimmer / 255.0) if fx is not None else 1.0
             intensity = dim_ratio * self.master_dimmer
@@ -236,12 +284,15 @@ class StageCanvasWidget(QGraphicsView):
         self.base_dir = base_dir
         self.tool_mode = "setup"  # "setup" | "spot" | "draw"
         self._dragging_canvas = False
+        self._user_zoomed = False
         self._stroke: list[PointUV] = []
         self._items: dict[str, FixtureItem] = {}
 
         self.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
         self.setViewportUpdateMode(QGraphicsView.ViewportUpdateMode.FullViewportUpdate)
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
+        self.setDragMode(QGraphicsView.DragMode.RubberBandDrag)
+        self.setRubberBandSelectionMode(Qt.ItemSelectionMode.IntersectsItemShape)
         self.stage_scene.selectionChanged.connect(self._on_selection_changed)
         self.rebuild_venue()
 
@@ -261,6 +312,18 @@ class StageCanvasWidget(QGraphicsView):
     def set_mode(self, setup_mode: bool) -> None:
         self.set_tool_mode("setup" if setup_mode else "spot")
 
+    def set_profile_filter(self, profile_file: str | None) -> None:
+        self.stage_scene.profile_filter = profile_file
+        for pl in self.venue.fixtures:
+            item = self._items.get(pl.id)
+            if item is None:
+                continue
+            visible = (profile_file is None) or (pl.profile_file == profile_file)
+            item.setVisible(visible)
+            if not visible and item.isSelected():
+                item.setSelected(False)
+        self.stage_scene.update()
+
     def rebuild_venue(self) -> None:
         self._items.clear()
         self.stage_scene.blockSignals(True)
@@ -268,16 +331,42 @@ class StageCanvasWidget(QGraphicsView):
         self.stage_scene.blockSignals(False)
         w = self.venue.width_m * PX_PER_M
         h = self.venue.depth_m * PX_PER_M
-        self.stage_scene.setSceneRect(QRectF(-60, -40, w + 120, h + 90))
+        self.stage_scene.setSceneRect(QRectF(-95, -34, w + 190, h + 68))
         self.stage_scene.set_background(self.venue.background_image, self.base_dir)
 
+        pf = self.stage_scene.profile_filter
         for pl in self.venue.fixtures:
             item = FixtureItem(pl, self.venue)
             item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, self.setup_mode)
+            item.setVisible((pf is None) or (pl.profile_file == pf))
             item.moved.connect(self._on_item_moved)
             self.stage_scene.addItem(item)
             self._items[pl.id] = item
         self.stage_scene.update()
+        self._user_zoomed = False
+        QTimer.singleShot(0, self.fit_stage)
+
+    def fit_stage(self) -> None:
+        if not isValid(self) or not isValid(self.stage_scene):
+            return
+        w = self.venue.width_m * PX_PER_M
+        h = self.venue.depth_m * PX_PER_M
+        self.fitInView(QRectF(-112, -36, w + 228, h + 72), Qt.AspectRatioMode.KeepAspectRatio)
+
+    def zoom_by(self, factor: float) -> None:
+        cur_scale = self.transform().m11()
+        if 0.2 <= cur_scale * factor <= 8.0:
+            self._user_zoomed = True
+            self.scale(factor, factor)
+
+    def showEvent(self, event) -> None:  # type: ignore[override]
+        super().showEvent(event)
+        QTimer.singleShot(0, self.fit_stage)
+
+    def resizeEvent(self, event) -> None:  # type: ignore[override]
+        super().resizeEvent(event)
+        if not self._user_zoomed:
+            self.fit_stage()
 
     def select_fixture_id(self, fixture_id: str | None) -> None:
         self.stage_scene.blockSignals(True)
@@ -311,7 +400,12 @@ class StageCanvasWidget(QGraphicsView):
         return (max(0.0, min(1.0, pt.x() / w)), max(0.0, min(1.0, pt.y() / h)))
 
     def mousePressEvent(self, event) -> None:  # type: ignore[override]
+        shift_select = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
         if not self.setup_mode and event.button() == Qt.MouseButton.LeftButton:
+            if shift_select:
+                self.setDragMode(QGraphicsView.DragMode.RubberBandDrag)
+                super().mousePressEvent(event)
+                return
             item = self.itemAt(event.position().toPoint())
             if not isinstance(item, FixtureItem):
                 self._dragging_canvas = True
@@ -348,9 +442,9 @@ class StageCanvasWidget(QGraphicsView):
             event.accept()
             return
         super().mouseReleaseEvent(event)
+        if not self.setup_mode and self.dragMode() == QGraphicsView.DragMode.RubberBandDrag:
+            self.setDragMode(QGraphicsView.DragMode.NoDrag)
 
     def wheelEvent(self, event: QWheelEvent) -> None:
-        factor = 1.15 if event.angleDelta().y() > 0 else 1.0 / 1.15
-        cur_scale = self.transform().m11()
-        if 0.25 <= cur_scale * factor <= 4.0:
-            self.scale(factor, factor)
+        factor = 1.2 if event.angleDelta().y() > 0 else 1.0 / 1.2
+        self.zoom_by(factor)

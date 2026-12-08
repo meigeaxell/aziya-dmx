@@ -87,7 +87,7 @@ class DMXEngine:
         with self._lock:
             self._universe[:] = b"\x00" * 512
             for fx in self._fixtures.values():
-                fx.step_smoothing(self.smoothing)
+                fx.step_smoothing(self.smoothing, now=t_now)
                 fx.write_dmx(self._universe, master_dimmer=self.master_dimmer, blackout=self.blackout, now=t_now)
             for idx, val in self._raw_overrides.items():
                 self._universe[idx] = 0 if self.blackout else val

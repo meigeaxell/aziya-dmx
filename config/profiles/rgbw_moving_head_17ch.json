@@ -1,5 +1,5 @@
 {
-  "name": "RGBW Moving Head Wash (17ch)",
+  "name": "Лазер (DMX 17ch)",
   "channel_count": 17,
   "channels": {
     "pan": 1,
@@ -14,12 +14,14 @@
     "blue": 10,
     "white": 11
   },
-  "shutter_open": 127,
-  "defaults": {
-    "13": 63,
-    "15": 32,
-    "16": 64,
-    "17": 32
-  },
+  "shutter_open": 0,
+  "shutter_closed": 0,
+  "strobe_min": 10,
+  "strobe_max": 255,
+  "pan_range_deg": 540.0,
+  "tilt_range_deg": 270.0,
+  "max_pan_speed_deg_s": 300.0,
+  "max_tilt_speed_deg_s": 220.0,
+  "defaults": {},
   "colors": {}
 }

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import os
 import sys
 import time
 from pathlib import Path
@@ -10,6 +11,7 @@ from core.dmx_engine import DMXEngine
 from core.drivers.artnet_driver import ArtNetDriver
 from core.drivers.base import BaseDMXDriver
 from core.drivers.dashard_win32 import DasHardDriver
+from core.drivers.lshard_driver import LsHardDriver
 from core.drivers.mock_driver import MockDriver
 from models.fixture import U16_CENTER, Fixture, FixtureProfile
 from models.venue import VenueConfig
@@ -24,11 +26,13 @@ def resource_path(rel: str) -> Path:
 
 def create_driver(kind: str, artnet_host: str, artnet_universe: int) -> BaseDMXDriver:
     if kind == "auto":
-        kind = "dashard" if sys.platform == "win32" else "artnet"
+        kind = "lshard"
     if kind == "mock":
         return MockDriver()
     if kind == "artnet":
         return ArtNetDriver(host=artnet_host, universe=artnet_universe)
+    if kind == "lshard":
+        return LsHardDriver(universe=artnet_universe)
     if kind == "dashard":
         return DasHardDriver()
     raise ValueError(f"Unknown driver: {kind}")
@@ -39,10 +43,10 @@ def start_engine_with_fallback(driver: BaseDMXDriver, artnet_host: str, universe
     try:
         engine.start()
         return engine
-    except (FileNotFoundError, RuntimeError) as exc:
-        if not isinstance(driver, DasHardDriver):
+    except (FileNotFoundError, RuntimeError, OSError) as exc:
+        if not isinstance(driver, (LsHardDriver, DasHardDriver)):
             raise
-        print(f"[WARN] DasHard unavailable ({exc}); falling back to Art-Net {artnet_host}:6454")
+        print(f"[WARN] {driver.__class__.__name__} unavailable ({exc}); falling back to Art-Net {artnet_host}:6454")
         fallback = DMXEngine(driver=ArtNetDriver(host=artnet_host, universe=universe))
         fallback.start()
         return fallback
@@ -87,9 +91,22 @@ def run_gui(engine: DMXEngine, venue_file: Path) -> int:
         engine.stop()
 
 
+def _ensure_linux_lshard_env() -> None:
+    if sys.platform == "win32":
+        return
+    lib_dir = ROOT_DIR / "LsHardDevKit" / "LsHardDevKit" / "bin" / "linux64"
+    if not (lib_dir / "libLsHardDevKit.so.1").is_file():
+        return
+    ld = os.environ.get("LD_LIBRARY_PATH", "")
+    if str(lib_dir) not in ld.split(":"):
+        os.environ["LD_LIBRARY_PATH"] = f"{lib_dir}:{ld}" if ld else str(lib_dir)
+        os.execv(sys.executable, [sys.executable, *sys.argv])
+
+
 def main() -> int:
+    _ensure_linux_lshard_env()
     parser = argparse.ArgumentParser(description="2D DMX Canvas Controller")
-    parser.add_argument("--driver", choices=("auto", "mock", "artnet", "dashard"), default="auto")
+    parser.add_argument("--driver", choices=("auto", "lshard", "mock", "artnet", "dashard"), default="auto")
     parser.add_argument("--artnet-host", default="127.0.0.1")
     parser.add_argument("--universe", type=int, default=0)
     parser.add_argument("--venue", default=str(ROOT_DIR / "config/venue.json"), help="Path to venue.json")

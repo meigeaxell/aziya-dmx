@@ -11,10 +11,30 @@
     "dimmer": 8,
     "color": 9,
     "gobo": 11,
-    "prism": 13,
-    "focus": 14
+    "focus": 14,
+    "prism": 16,
+    "prism_rot": 17
   },
   "shutter_open": 255,
+  "shutter_closed": 1,
+  "strobe_min": 39,
+  "strobe_max": 237,
+  "gobo_open": 3,
+  "gobos": {
+    "gobo1": 10,
+    "gobo2": 24,
+    "gobo3": 38,
+    "gobo4": 52,
+    "rotate": 215
+  },
+  "prism_open": 15,
+  "prism_on": 143,
+  "prism_rot_idle": 63,
+  "prism_rot_spin": 197,
+  "pan_range_deg": 540.0,
+  "tilt_range_deg": 270.0,
+  "max_pan_speed_deg_s": 360.0,
+  "max_tilt_speed_deg_s": 270.0,
   "defaults": {
     "11": 3,
     "14": 127,
@@ -33,9 +53,9 @@
     "white": 3,
     "red": 11,
     "orange": 19,
-    "yellow": 27,
+    "blue": 27,
     "green": 35,
-    "blue": 43,
+    "yellow": 43,
     "magenta": 51,
     "cyan": 67
   }

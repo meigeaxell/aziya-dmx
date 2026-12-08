@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from core.calibration import compute_homography_matrix
 from models.fixture import NAMED_RGBW, FixtureProfile
 from models.scene import SceneCue, ShowBook
 from models.venue import VenueConfig
@@ -35,20 +34,54 @@ def clamp01(v: float) -> float:
     return 0.0 if v < 0.0 else 1.0 if v > 1.0 else v
 
 
-def map_uv(fx_cfg: dict, u: float, v: float) -> tuple[int, int]:
+def solve_floor_ik(fx_cfg: dict, u: float, v: float, prev_pan: float, prev_tilt: float, z_m: float = 0.0) -> tuple[float, float, bool]:
+    """Inverse-camera floor kinematics (strictly floor-space -> inverse trig, zero raw interpolation)."""
     cu, cv = clamp01(u), clamp01(v)
-    h = fx_cfg.get("homography")
-    if h is not None:
-        den = h[2][0] * cu + h[2][1] * cv + h[2][2]
-        if abs(den) > 1e-9:
-            pan = (h[0][0] * cu + h[0][1] * cv + h[0][2]) / den
-            tilt = (h[1][0] * cu + h[1][1] * cv + h[1][2]) / den
-            return clamp(round(pan), 0, 65535), clamp(round(tilt), 0, 65535)
-    p00, p10, p01, p11 = fx_cfg["p00"], fx_cfg["p10"], fx_cfg["p01"], fx_cfg["p11"]
-    w00, w10, w01, w11 = (1 - cu) * (1 - cv), cu * (1 - cv), (1 - cu) * cv, cu * cv
-    pan = w00 * p00[0] + w10 * p10[0] + w01 * p01[0] + w11 * p11[0]
-    tilt = w00 * p00[1] + w10 * p10[1] + w01 * p01[1] + w11 * p11[1]
-    return clamp(round(pan), 0, 65535), clamp(round(tilt), 0, 65535)
+    fc = fx_cfg.get("floor_cal")
+    if fc is None:
+        return cu * 65535.0, cv * 65535.0, False
+
+    if fc.get("use_global_frame", True):
+        x, y = cu * fc["width_m"], cv * fc["length_m"]
+        vx, vy, vz = x - fc["gun_x"], y - fc["gun_y"], z_m - fc["gun_h"]
+    else:
+        x, y = (cu - 0.5) * fc["width_m"], (cv - 0.5) * fc["length_m"]
+        cx, cy = fc["center_gun_xy"]
+        ax, ay = fc["axis_x_gun"], fc["axis_y_gun"]
+        vx = cx + x * ax[0] + y * ay[0]
+        vy = cy + x * ax[1] + y * ay[1]
+        vz = z_m - fc["gun_h"]
+
+    p0 = math.degrees(math.atan2(vx, vy))
+    t0 = math.degrees(math.atan2(vz, math.hypot(vx, vy)))
+    p_den = fc["sign_pan"] * fc["pan_range_deg"] * fc["k_pan"]
+    t_den = fc["sign_tilt"] * fc["tilt_range_deg"] * fc["k_tilt"]
+    p_off = fc.get("pan_offset_deg", 0.0)
+    t_off = fc["tilt_off_deg"]
+    p_min, p_max = fc.get("pan_raw_min", 0.0), fc.get("pan_raw_max", 65535.0)
+    t_min, t_max = fc.get("tilt_raw_min", 0.0), fc.get("tilt_raw_max", 65535.0)
+
+    best = None
+    best_cost = 1e18
+    for pb, tb in ((p0, t0), (p0 + 180.0, -180.0 - t0)):
+        for tt in range(-2, 3):
+            td = tb + 360.0 * tt
+            tr = ((td - t_off) / t_den) * 65535.0
+            if not (t_min <= tr <= t_max):
+                continue
+            for pt in range(-4, 5):
+                pd = pb + 360.0 * pt
+                pr = ((pd - p_off) / p_den) * 65535.0
+                if not (p_min <= pr <= p_max):
+                    continue
+                cost = 1.5 * abs(pr - prev_pan) + abs(tr - prev_tilt)
+                if cost < best_cost:
+                    best_cost = cost
+                    best = (pr, tr)
+    if best is None:
+        return prev_pan, prev_tilt, True
+    jump = abs(best[0] - prev_pan) > 12000.0 or abs(best[1] - prev_tilt) > 16000.0
+    return best[0], best[1], jump
 
 
 def sample_polyline(points: list, t: float, closed: bool, size: float) -> tuple[float, float]:
@@ -251,41 +284,71 @@ def run_show(
                             universe_buf[base + int(ch_str) - 1] = dval
 
                         st = cue["states"].get(fid)
+                        is_raw = bool(st and st.get("raw_dmx") and fid not in chase_map)
+                        ddim = st["dimmer"] if st is not None else cur_dim[fid]
+                        dz = float(st.get("z_m", 0.0)) if st is not None else 0.0
                         if fid in chase_map:
                             du, dv = chase_map[fid]
+                        elif st is not None and len(st.get("motion") or []) >= 2:
+                            mot = st["motion"]
+                            per = max(0.2, float(st.get("motion_period", 4.0)))
+                            pos = ((elapsed % per) / per) * len(mot)
+                            i0 = int(pos) % len(mot)
+                            i1 = (i0 + 1) % len(mot)
+                            fr = pos - int(pos)
+                            p0, p1 = mot[i0], mot[i1]
+                            du = p0[0] + (p1[0] - p0[0]) * fr
+                            dv = p0[1] + (p1[1] - p0[1]) * fr
+                            ddim = round(p0[2] + (p1[2] - p0[2]) * fr)
+                            if len(p0) >= 4 and len(p1) >= 4:
+                                dz = p0[3] + (p1[3] - p0[3]) * fr
                         elif st is not None:
                             du, dv = st["u"], st["v"]
                         else:
                             du, dv = cur_u[fid], cur_v[fid]
-                        ddim = st["dimmer"] if st is not None else cur_dim[fid]
                         su, sv, sdim = from_state[fid]
                         cur_u[fid] = su + (du - su) * alpha
                         cur_v[fid] = sv + (dv - sv) * alpha
                         cur_dim[fid] = round(sdim + (ddim - sdim) * alpha)
 
-                        tpan, ttilt = map_uv(f, cur_u[fid], cur_v[fid])
-                        cur_pan[fid] += (tpan - cur_pan[fid]) * smoothing
-                        cur_tilt[fid] += (ttilt - cur_tilt[fid]) * smoothing
+                        if is_raw:
+                            tpan, ttilt, blank_jump = clamp01(cur_u[fid]) * 65535.0, clamp01(cur_v[fid]) * 65535.0, False
+                        else:
+                            tpan, ttilt, blank_jump = solve_floor_ik(
+                                f, cur_u[fid], cur_v[fid], cur_pan[fid], cur_tilt[fid], z_m=dz * alpha
+                            )
+                        if blank_jump:
+                            cur_pan[fid], cur_tilt[fid] = tpan, ttilt
+                        else:
+                            cur_pan[fid] += (tpan - cur_pan[fid]) * smoothing
+                            cur_tilt[fid] += (ttilt - cur_tilt[fid]) * smoothing
 
-                        pan = round(cur_pan[fid])
-                        tilt = round(cur_tilt[fid])
-                        if f["invert_pan"]:
-                            pan = 65535 - pan
-                        if f["invert_tilt"]:
-                            tilt = 65535 - tilt
-                        pan = clamp(pan, f["pan_min"], f["pan_max"])
-                        tilt = clamp(tilt, f["tilt_min"], f["tilt_max"])
+                        pan_f = cur_pan[fid]
+                        tilt_f = cur_tilt[fid]
+                        if f.get("floor_cal") is None and not is_raw:
+                            if f["invert_pan"]:
+                                pan_f = 65535.0 - pan_f
+                            if f["invert_tilt"]:
+                                tilt_f = 65535.0 - tilt_f
+                            pan_f = float(clamp(round(pan_f), f["pan_min"], f["pan_max"]))
+                            tilt_f = float(clamp(round(tilt_f), f["tilt_min"], f["tilt_max"]))
 
                         ch = f["channels"]
-                        if "pan" in ch:
-                            universe_buf[base + ch["pan"] - 1] = pan >> 8
                         if "pan_fine" in ch:
-                            universe_buf[base + ch["pan_fine"] - 1] = pan & 0xFF
-                        if "tilt" in ch:
-                            universe_buf[base + ch["tilt"] - 1] = tilt >> 8
+                            pan16 = clamp(round(pan_f), 0, 65535)
+                            if "pan" in ch:
+                                universe_buf[base + ch["pan"] - 1] = (pan16 >> 8) & 0xFF
+                            universe_buf[base + ch["pan_fine"] - 1] = pan16 & 0xFF
+                        elif "pan" in ch:
+                            universe_buf[base + ch["pan"] - 1] = clamp(round(pan_f * 255.0 / 65535.0), 0, 255)
                         if "tilt_fine" in ch:
-                            universe_buf[base + ch["tilt_fine"] - 1] = tilt & 0xFF
-                        dim_val = clamp(cur_dim[fid], 0, 255)
+                            tilt16 = clamp(round(tilt_f), 0, 65535)
+                            if "tilt" in ch:
+                                universe_buf[base + ch["tilt"] - 1] = (tilt16 >> 8) & 0xFF
+                            universe_buf[base + ch["tilt_fine"] - 1] = tilt16 & 0xFF
+                        elif "tilt" in ch:
+                            universe_buf[base + ch["tilt"] - 1] = clamp(round(tilt_f * 255.0 / 65535.0), 0, 255)
+                        dim_val = 0 if blank_jump else clamp(cur_dim[fid], 0, 255)
                         if "dimmer" in ch:
                             universe_buf[base + ch["dimmer"] - 1] = dim_val
                         if "shutter" in ch:
@@ -296,8 +359,17 @@ def run_show(
                         cname = st["color_name"] if st else "white"
                         if "color" in ch and cname in f["colors"]:
                             universe_buf[base + ch["color"] - 1] = f["colors"][cname]
+                        if "gobo" in ch:
+                            gv = st.get("gobo") if st else None
+                            universe_buf[base + ch["gobo"] - 1] = clamp(int(gv if gv is not None else f.get("gobo_open", 0)), 0, 255)
+                        if "prism" in ch:
+                            pv = st.get("prism") if st else None
+                            universe_buf[base + ch["prism"] - 1] = clamp(int(pv if pv is not None else f.get("prism_open", 0)), 0, 255)
+                        if "prism_rot" in ch:
+                            prv = st.get("prism_rot") if st else None
+                            universe_buf[base + ch["prism_rot"] - 1] = clamp(int(prv if prv is not None else f.get("prism_rot_idle", 0)), 0, 255)
                         if st:
-                            for opt_role in ("speed", "gobo", "prism", "focus"):
+                            for opt_role in ("speed", "focus"):
                                 if opt_role in ch and st.get(opt_role) is not None:
                                     universe_buf[base + ch[opt_role] - 1] = clamp(int(st[opt_role]), 0, 255)
                         rgbw = NAMED_RGBW.get(cname, (255, 255, 255, 0))
@@ -305,6 +377,12 @@ def run_show(
                         for idx, role in enumerate(("red", "green", "blue", "white")):
                             if role in ch:
                                 universe_buf[base + ch[role] - 1] = round(rgbw[idx] * scale)
+                        if is_raw and not blank_jump and st.get("extra_channels"):
+                            lamp_ch = int((f.get("lamp") or {}).get("channel", -1))
+                            for ch_str, eval_v in st["extra_channels"].items():
+                                c1b = int(ch_str)
+                                if c1b != lamp_ch:
+                                    universe_buf[base + c1b - 1] = clamp(int(eval_v), 0, 255)
 
                     if out is not None:
                         out.send(universe_buf)
@@ -344,12 +422,6 @@ def export_standalone_script(
     packed_fixtures = []
     for pl in venue.fixtures:
         prof = FixtureProfile.from_json(profiles_dir / pl.profile_file)
-        cal = pl.calibration
-        h_mat = None
-        if cal.mode == "homography":
-            h = compute_homography_matrix(cal.p00, cal.p10, cal.p01, cal.p11)
-            if h is not None:
-                h_mat = [[float(v) for v in row] for row in h]
         packed_fixtures.append(
             {
                 "id": pl.id,
@@ -364,14 +436,13 @@ def export_standalone_script(
                 "tilt_max": pl.tilt_max,
                 "channels": prof.channels,
                 "shutter_open": prof.shutter_open,
+                "gobo_open": prof.gobo_open,
+                "prism_open": prof.prism_open,
+                "prism_rot_idle": prof.prism_rot_idle,
                 "colors": prof.colors,
                 "defaults": {str(k): v for k, v in prof.defaults.items()},
                 "lamp": prof.lamp,
-                "p00": list(cal.p00),
-                "p10": list(cal.p10),
-                "p01": list(cal.p01),
-                "p11": list(cal.p11),
-                "homography": h_mat,
+                "floor_cal": pl.floor_cal.to_dict() if (pl.use_inverse_camera and pl.floor_cal is not None) else None,
             }
         )
 

@@ -12,9 +12,29 @@
     "color": 9,
     "gobo": 11,
     "focus": 13,
-    "prism": 14
+    "prism": 14,
+    "prism_rot": 15
   },
-  "shutter_open": 247,
+  "shutter_open": 255,
+  "shutter_closed": 0,
+  "strobe_min": 51,
+  "strobe_max": 240,
+  "gobo_open": 3,
+  "gobos": {
+    "gobo1": 10,
+    "gobo2": 24,
+    "gobo3": 38,
+    "gobo4": 52,
+    "rotate": 215
+  },
+  "prism_open": 15,
+  "prism_on": 143,
+  "prism_rot_idle": 63,
+  "prism_rot_spin": 193,
+  "pan_range_deg": 540.0,
+  "tilt_range_deg": 270.0,
+  "max_pan_speed_deg_s": 380.0,
+  "max_tilt_speed_deg_s": 280.0,
   "defaults": {
     "11": 3,
     "13": 127,
@@ -36,8 +56,8 @@
     "orange": 19,
     "cyan": 27,
     "green": 35,
-    "yellow": 43,
-    "magenta": 51,
-    "blue": 67
+    "blue": 51,
+    "magenta": 59,
+    "yellow": 83
   }
 }

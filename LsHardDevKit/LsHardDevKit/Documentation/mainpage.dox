@@ -1,0 +1,31 @@
+/**
+\mainpage Development kit documentation
+
+\section intro_sec Introduction
+
+Welcome to the development kit documentation.<br>
+You will find fully detailed explanations on all functions that the library offers.<br>
+
+devKit is based on a dynamic library (shared object, or DLL)<br>
+With simple method entries points (stdcall on windows), to allow to be used with whatever compiler/tool chain/...<br>
+All these entries points are described in the C header file LsHardDevKit.h
+
+\section intro_platform Supported platforms
+
+Currently our Dev Kit is compiled on:
+ - Windows 32 bits (Windows Seven or better)
+ - Windows 64 bits (For native 64 bits application, Windows Seven or Better)
+ - Macos  MACOSX 10.10 or better
+ - Linux 64 bits (Compiled and tested on Ubuntu 14.04 LTS)
+
+(it may actually work on older operating system: we do not guaranty this in any future release)
+<br>
+We are planning to support some ARMV7/ARMV8 architectures (especially to target raspberry/ Raspbian distribution)
+
+\section intro_integration SUT Integration
+
+The library can works with SUT interfaces such as Sushi, DVC fun...<br>
+To get more informations about how you can implement that as well, check this
+<a href="https://docs.google.com/document/u/0/d/1AR_Lz0eFxZ3TkyCmY-XWLJWK0IyghzbNqCvV-yvs8bY/export?format=pdf">guide</a>
+
+*/

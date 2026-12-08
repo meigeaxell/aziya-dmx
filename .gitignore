@@ -11,4 +11,5 @@ SiudiDriver*
 current/
 *.png
 *.jpg
+*.exe
 !config/**
