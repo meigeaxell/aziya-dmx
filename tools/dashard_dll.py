@@ -81,6 +81,11 @@ def find_dll(explicit: str | Path | None = None, search_dir: str | Path | None =
             return p
         raise FileNotFoundError(f"DLL not found: {p}")
     roots = [Path(search_dir)] if search_dir else []
+    if getattr(sys, "frozen", False):
+        roots.append(Path(sys.executable).resolve().parent)
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        roots.append(Path(meipass))
     roots.extend([Path.cwd(), Path(__file__).resolve().parent.parent])
     for root in roots:
         for name in CANDIDATE_DLLS:

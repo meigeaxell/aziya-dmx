@@ -6,6 +6,8 @@ dist/
 .venv/
 venv/
 *.dll
+!LsHardDevKit/LsHardDevKit/bin/win64/LsHardDevKit.dll
+!dashard2006.dll
 SiudiDriver*
 *.pcapng
 current/

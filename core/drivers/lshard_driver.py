@@ -24,6 +24,7 @@ def _candidate_dirs(explicit: Path | None) -> list[Path]:
         dirs.append(Path(meipass))
     if getattr(sys, "frozen", False):
         dirs.append(Path(sys.executable).resolve().parent)
+    dirs.append(Path.cwd())
     dirs.append(root)
 
     if sys.platform == "win32":
@@ -50,6 +51,20 @@ def _find_library(explicit: str | Path | None) -> tuple[Path, Path]:
     raise FileNotFoundError(
         f"{lib_name} не найден. Положи {lib_name} и napDb рядом с приложением или в LsHardDevKit/."
     )
+
+
+def _find_napdb_dir(lib_dir: Path, explicit: str | Path | None) -> Path:
+    exp_path = Path(explicit) if explicit else None
+    candidates = [lib_dir, lib_dir.parent.parent / "assets", *_candidate_dirs(exp_path)]
+    root = Path(__file__).resolve().parents[2]
+    candidates.extend([
+        root / "LsHardDevKit" / "LsHardDevKit" / "assets",
+        root / "LsHardDevKit" / "assets",
+    ])
+    for d in candidates:
+        if (d / "napDb").is_file():
+            return d
+    return lib_dir
 
 
 class LsHardDriver(BaseDMXDriver):
@@ -122,9 +137,10 @@ class LsHardDriver(BaseDMXDriver):
     def open(self) -> None:
         lib, lib_dir = self._load_lib()
         prev_cwd = os.getcwd()
+        napdb_dir = _find_napdb_dir(lib_dir, self.dll_path)
         try:
             # LsHardDevKit expects napDb in the working directory at init time.
-            os.chdir(lib_dir)
+            os.chdir(napdb_dir)
             lib.DHDK_init(DHDK_DASUSB, self.app_name.encode("utf-8"))
             if not lib.DHDK_enumerate():
                 err = lib.DHDK_getLastError()
@@ -134,7 +150,8 @@ class LsHardDriver(BaseDMXDriver):
             count = int(lib.DHDK_getDeviceCount())
             if count == 0:
                 lib.DHDK_deinit()
-                raise RuntimeError("USB-DMX интерфейс (SIUDI) не найден.")
+                nap_hint = "" if (napdb_dir / "napDb").is_file() else " (файл napDb не найден рядом с LsHardDevKit.dll)"
+                raise RuntimeError(f"USB-DMX интерфейс (SIUDI) не найден{nap_hint}.")
 
             dev = int(lib.DHDK_getDevice(0))
             tbuf = ctypes.create_string_buffer(128)

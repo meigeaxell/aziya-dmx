@@ -45,7 +45,11 @@ jobs:
           name: x86-helpers
           path: dist/DMXCanvas
       - shell: pwsh
-        run: Compress-Archive -Path dist/DMXCanvas/* -DestinationPath dist/DMXCanvas-Windows.zip
+        run: |
+          Copy-Item "LsHardDevKit/LsHardDevKit/bin/win64/LsHardDevKit.dll" "dist/DMXCanvas/LsHardDevKit.dll" -Force
+          Copy-Item "LsHardDevKit/LsHardDevKit/assets/napDb" "dist/DMXCanvas/napDb" -Force
+          if (Test-Path "dashard2006.dll") { Copy-Item "dashard2006.dll" "dist/DMXCanvas/DasHard2006.dll" -Force }
+          Compress-Archive -Path dist/DMXCanvas/* -DestinationPath dist/DMXCanvas-Windows.zip
       - uses: actions/upload-artifact@v4
         with:
           name: DMXCanvas-Windows

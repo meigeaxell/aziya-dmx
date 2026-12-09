@@ -38,7 +38,12 @@ def create_driver(kind: str, artnet_host: str, artnet_universe: int) -> BaseDMXD
     raise ValueError(f"Unknown driver: {kind}")
 
 
-def start_engine_with_fallback(driver: BaseDMXDriver, artnet_host: str, universe: int) -> DMXEngine:
+def start_engine_with_fallback(
+    driver: BaseDMXDriver,
+    artnet_host: str,
+    universe: int,
+    try_dashard_fallback: bool = False,
+) -> DMXEngine:
     engine = DMXEngine(driver=driver)
     try:
         engine.start()
@@ -46,7 +51,16 @@ def start_engine_with_fallback(driver: BaseDMXDriver, artnet_host: str, universe
     except (FileNotFoundError, RuntimeError, OSError) as exc:
         if not isinstance(driver, (LsHardDriver, DasHardDriver)):
             raise
-        print(f"[WARN] {driver.__class__.__name__} unavailable ({exc}); falling back to Art-Net {artnet_host}:6454")
+        print(f"[WARN] {driver.__class__.__name__} unavailable ({exc})")
+        if try_dashard_fallback and isinstance(driver, LsHardDriver) and sys.platform == "win32":
+            try:
+                dh_engine = DMXEngine(driver=DasHardDriver())
+                dh_engine.start()
+                print("[INFO] Connected to SIUDI via DasHardDriver fallback.")
+                return dh_engine
+            except (FileNotFoundError, RuntimeError, OSError) as dh_exc:
+                print(f"[WARN] DasHardDriver unavailable ({dh_exc})")
+        print(f"[WARN] Falling back to Art-Net {artnet_host}:6454")
         fallback = DMXEngine(driver=ArtNetDriver(host=artnet_host, universe=universe))
         fallback.start()
         return fallback
@@ -114,7 +128,9 @@ def main() -> int:
     args = parser.parse_args()
 
     driver = create_driver(args.driver, args.artnet_host, args.universe)
-    engine = start_engine_with_fallback(driver, args.artnet_host, args.universe)
+    engine = start_engine_with_fallback(
+        driver, args.artnet_host, args.universe, try_dashard_fallback=(args.driver == "auto")
+    )
     if args.demo > 0:
         run_demo(engine, args.demo)
         return 0
