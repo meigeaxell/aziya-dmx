@@ -392,7 +392,7 @@ def import_sunlite_light_data(
             SceneCue(
                 name=f"SL: {label}",
                 kind="static",
-                fade_time=1.0,
+                fade_time=0.35,
                 hold_time=6.0,
                 group="all",
                 states=by_hotkey[hk],
@@ -405,7 +405,7 @@ def import_sunlite_light_data(
             SceneCue(
                 name=f"SL: {name}",
                 kind="static",
-                fade_time=1.0,
+                fade_time=0.35,
                 hold_time=6.0,
                 group="all",
                 states=by_name[name],

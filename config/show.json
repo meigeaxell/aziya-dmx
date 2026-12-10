@@ -3,7 +3,7 @@
     {
       "name": "SL: wals + 1 + wals2",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -1394,7 +1394,7 @@
     {
       "name": "SL: hayal + 2",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -2146,7 +2146,7 @@
     {
       "name": "SL: Сцена 1 + 3 + wals",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -4190,7 +4190,7 @@
     {
       "name": "SL: Сцена 2 + 4 + disko2",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -6174,7 +6174,7 @@
     {
       "name": "SL: Сцена 3 + 5 + disko1",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -8158,7 +8158,7 @@
     {
       "name": "💫 Вальс 3D (Медленный)",
       "kind": "static",
-      "fade_time": 2.0,
+      "fade_time": 0.8,
       "hold_time": 16.0,
       "group": "all",
       "states": {
@@ -14109,7 +14109,7 @@
     {
       "name": "SL: orta",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -14153,7 +14153,7 @@
     {
       "name": "SL: Центр",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -14560,7 +14560,7 @@
     {
       "name": "SL: lazer",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -17744,7 +17744,7 @@
     {
       "name": "SL: 11",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -17907,7 +17907,7 @@
     {
       "name": "SL: 1111",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -18114,7 +18114,7 @@
     {
       "name": "SL: disko3",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -19362,7 +19362,7 @@
     {
       "name": "SL: ef1",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -19406,7 +19406,7 @@
     {
       "name": "SL: ef10",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -19450,7 +19450,7 @@
     {
       "name": "SL: ef2",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -19494,7 +19494,7 @@
     {
       "name": "SL: ef3",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -19538,7 +19538,7 @@
     {
       "name": "SL: ef4",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -19582,7 +19582,7 @@
     {
       "name": "SL: ef5",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -19626,7 +19626,7 @@
     {
       "name": "SL: ef6",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -19670,7 +19670,7 @@
     {
       "name": "SL: ef7",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -19714,7 +19714,7 @@
     {
       "name": "SL: ef8",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -19758,7 +19758,7 @@
     {
       "name": "SL: ef9",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -19802,7 +19802,7 @@
     {
       "name": "SL: wals2",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -21246,7 +21246,7 @@
     {
       "name": "SL: Сцена 1",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -21290,7 +21290,7 @@
     {
       "name": "SL: Сцена 2",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -21334,7 +21334,7 @@
     {
       "name": "SL: Сцена 4",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {
@@ -22086,7 +22086,7 @@
     {
       "name": "SL: Сцена 5",
       "kind": "static",
-      "fade_time": 1.0,
+      "fade_time": 0.35,
       "hold_time": 6.0,
       "group": "all",
       "states": {

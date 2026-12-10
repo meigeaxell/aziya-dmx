@@ -4132,7 +4132,7 @@
       "x_m": 10.0,
       "y_m": 9.0,
       "group": "back",
-      "mount": "floor",
+      "mount": "truss",
       "invert_pan": false,
       "invert_tilt": false,
       "pan_min": 0,

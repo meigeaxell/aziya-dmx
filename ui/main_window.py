@@ -552,10 +552,20 @@ class MainWindow(QMainWindow):
 
         pal_wrap = QVBoxLayout()
         row1, row2 = QHBoxLayout(), QHBoxLayout()
+        self._color_toggle_btns: list[tuple[str, QPushButton]] = []
         for idx, (cname, hex_code) in enumerate(COLOR_HEX.items()):
             btn = QPushButton(cname)
-            btn.setStyleSheet(f"background: {hex_code}; color: #111; font-weight: 600;")
-            btn.clicked.connect(lambda _=False, c=cname, h=hex_code: self._on_color_clicked(c, h))
+            if cname != "white":
+                btn.setCheckable(True)
+                btn.setStyleSheet(
+                    f"QPushButton {{ background: {hex_code}; color: #111; font-weight: 600; }}"
+                    f"QPushButton:checked {{ background: {hex_code}; color: #111; font-weight: bold; border: 3px solid #ffffff; }}"
+                )
+                btn.clicked.connect(lambda checked, c=cname, h=hex_code: self._on_color_toggle(c, h, checked))
+                self._color_toggle_btns.append((cname, btn))
+            else:
+                btn.setStyleSheet(f"background: {hex_code}; color: #111; font-weight: 600;")
+                btn.clicked.connect(lambda _=False, c=cname, h=hex_code: self._on_color_clicked(c, h))
             (row1 if idx < 4 else row2).addWidget(btn)
         pal_wrap.addLayout(row1)
         pal_wrap.addLayout(row2)
@@ -646,8 +656,8 @@ class MainWindow(QMainWindow):
         fade_row.addWidget(QLabel("Fade (с):"))
         self.fade_spin = QDoubleSpinBox()
         self.fade_spin.setRange(0.0, 10.0)
-        self.fade_spin.setSingleStep(0.5)
-        self.fade_spin.setValue(1.5)
+        self.fade_spin.setSingleStep(0.1)
+        self.fade_spin.setValue(0.35)
         fade_row.addWidget(self.fade_spin)
         fade_row.addWidget(QLabel("Длит (с):"))
         self.hold_spin = QDoubleSpinBox()
@@ -694,9 +704,13 @@ class MainWindow(QMainWindow):
         core_row = QHBoxLayout()
         self.init_btn = QPushButton("INIT")
         self.init_btn.setMinimumHeight(44)
-        self.init_btn.setStyleSheet("background: #2b5b84; color: white; font-weight: bold;")
-        self.init_btn.setToolTip("Центр, диммер 100%, затвор открыт, белый, без гобо/призмы (Ctrl+клик — клавиша)")
-        self.init_btn.clicked.connect(self._on_sunlite_init)
+        self.init_btn.setCheckable(True)
+        self.init_btn.setStyleSheet(
+            "QPushButton { background: #2b5b84; color: white; font-weight: bold; }"
+            "QPushButton:checked { background: #c62828; color: white; font-weight: bold; }"
+        )
+        self.init_btn.setToolTip("Переключатель INIT: ВКЛ — центр и диммер 0%, ВЫКЛ — вернуть диммер 100% (Ctrl+клик — клавиша)")
+        self.init_btn.toggled.connect(self._on_init_toggled)
         self._register_hotkey_button(self.init_btn, "init", "INIT")
 
         self.shutter_toggle_btn = QPushButton("Затвор: ОТКРЫТ")
@@ -755,14 +769,23 @@ class MainWindow(QMainWindow):
             dim_h.addWidget(b)
         pad_vbox.addWidget(dim_box)
 
-        # 3. Colors grid (Ctrl+click assigns hotkey to any color)
-        col_box = QGroupBox("Цвета")
+        # 3. Colors grid (white = base; other colors toggle between color and white)
+        col_box = QGroupBox("Цвета (белый — базовый, остальные — переключатели)")
         col_grid = QGridLayout(col_box)
         for idx, (cname, hex_code) in enumerate(COLOR_HEX.items()):
             b = QPushButton(cname.upper())
             b.setMinimumHeight(34)
-            b.setStyleSheet(f"background: {hex_code}; color: #111; font-weight: bold;")
-            b.clicked.connect(lambda _=False, c=cname, h=hex_code: self._on_color_clicked(c, h))
+            if cname != "white":
+                b.setCheckable(True)
+                b.setStyleSheet(
+                    f"QPushButton {{ background: {hex_code}; color: #111; font-weight: bold; }}"
+                    f"QPushButton:checked {{ background: {hex_code}; color: #111; font-weight: bold; border: 3px solid #ffffff; }}"
+                )
+                b.clicked.connect(lambda checked, c=cname, h=hex_code: self._on_color_toggle(c, h, checked))
+                self._color_toggle_btns.append((cname, b))
+            else:
+                b.setStyleSheet(f"background: {hex_code}; color: #111; font-weight: bold;")
+                b.clicked.connect(lambda _=False, c=cname, h=hex_code: self._on_color_clicked(c, h))
             self._register_hotkey_button(b, f"color:{cname}", cname.upper())
             col_grid.addWidget(b, idx // 4, idx % 4)
         pad_vbox.addWidget(col_box)
@@ -845,6 +868,8 @@ class MainWindow(QMainWindow):
             self.engine.add_fixture(fx)
             fx_map[pl.id] = fx
         self.canvas.stage_scene.fixtures_map = fx_map
+        if "rgbw_1" in fx_map and not (hasattr(self, "laser_circle_btn") and self.laser_circle_btn.isChecked()):
+            self._on_laser_circle_toggled(False)
         self.canvas.stage_scene.update()
 
     def _refresh_fixture_list(self) -> None:
@@ -1635,6 +1660,10 @@ class MainWindow(QMainWindow):
                     kept.append(tr)
             self._motion_tracks = kept
         self._sync_active_paths_overlay()
+        if hasattr(self, "init_btn") and self.init_btn.isChecked():
+            self.init_btn.blockSignals(True)
+            self.init_btn.setChecked(False)
+            self.init_btn.blockSignals(False)
         self.cue_player.trigger(cue, self.venue, self.canvas.stage_scene.fixtures_map, time.monotonic(), only_ids=only_ids)
         self._reapply_live_pad_overrides(only_ids)
         scope = f" ({len(only_ids)} выд.)" if only_ids else ""
@@ -1652,11 +1681,18 @@ class MainWindow(QMainWindow):
         ]
         if hasattr(self, "shutter_toggle_btn") and not self.shutter_toggle_btn.isChecked():
             for fx in fxs:
-                fx.set_shutter_closed()
+                if fx.id != "rgbw_1":
+                    fx.set_shutter_closed()
+        elif hasattr(self, "flash_btn") and self.flash_btn.isChecked():
+            pct = self.strobe_slider.value() if (hasattr(self, "strobe_slider") and self.strobe_slider.value() > 0) else 100
+            for fx in fxs:
+                if fx.id != "rgbw_1":
+                    fx.set_strobe_percent(pct)
         elif hasattr(self, "strobe_slider") and self.strobe_slider.value() > 0:
             pct = self.strobe_slider.value()
             for fx in fxs:
-                fx.set_strobe_percent(pct)
+                if fx.id != "rgbw_1":
+                    fx.set_strobe_percent(pct)
 
         gobo_preset_map = {10: "gobo1", 24: "gobo2", 38: "gobo3", 52: "gobo4", 191: "rotate"}
         active_gobo = next((v for v, b in getattr(self, "_gobo_toggle_btns", []) if b.isChecked()), None)
@@ -1733,12 +1769,18 @@ class MainWindow(QMainWindow):
         self._on_dimmer_changed(val)
 
     def _on_dimmer_changed(self, val: int) -> None:
+        if val > 0 and hasattr(self, "init_btn") and self.init_btn.isChecked():
+            self.init_btn.blockSignals(True)
+            self.init_btn.setChecked(False)
+            self.init_btn.blockSignals(False)
         for sl in (self.dimmer_slider, getattr(self, "sc_dimmer_slider", None)):
             if sl is not None and sl.value() != val:
                 sl.blockSignals(True)
                 sl.setValue(val)
                 sl.blockSignals(False)
         for pl in self._target_placements():
+            if pl.id == "rgbw_1":
+                continue
             fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
             if fx is not None:
                 fx.dimmer = val
@@ -1788,12 +1830,42 @@ class MainWindow(QMainWindow):
             if fx is not None:
                 fx.set_prism_mode(mode)
 
+    def _on_init_toggled(self, active: bool) -> None:
+        if active:
+            self._on_sunlite_init()
+        else:
+            for sl in (getattr(self, "dimmer_slider", None), getattr(self, "sc_dimmer_slider", None)):
+                if sl is not None:
+                    sl.blockSignals(True)
+                    sl.setValue(255)
+                    sl.blockSignals(False)
+            for pl in self._target_placements():
+                if pl.id == "rgbw_1":
+                    continue
+                fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
+                if fx is not None:
+                    fx.dimmer = 255
+            self._reapply_live_pad_overrides()
+            self.canvas.stage_scene.update()
+            self._update_status("INIT снят — диммер 100% восстановлен.")
+
     def _on_sunlite_init(self) -> None:
         self._stop_motion()
+        if hasattr(self, "init_btn"):
+            self.init_btn.blockSignals(True)
+            self.init_btn.setChecked(True)
+            self.init_btn.blockSignals(False)
         if hasattr(self, "flash_btn"):
             self.flash_btn.blockSignals(True)
             self.flash_btn.setChecked(False)
             self.flash_btn.blockSignals(False)
+        self.strobe_slider.blockSignals(True)
+        self.strobe_slider.setValue(0)
+        self.strobe_slider.blockSignals(False)
+        for _c, b in getattr(self, "_color_toggle_btns", []):
+            b.blockSignals(True)
+            b.setChecked(False)
+            b.blockSignals(False)
         for _v, b in getattr(self, "_gobo_toggle_btns", []):
             b.blockSignals(True)
             b.setChecked(False)
@@ -1877,38 +1949,41 @@ class MainWindow(QMainWindow):
             self._update_status("Лазер: Синий круг ВЫКЛ.")
 
     def _on_shutter_open(self) -> None:
+        pct = 0
         if hasattr(self, "flash_btn") and self.flash_btn.isChecked():
-            pct = 100
+            pct = self.strobe_slider.value() if self.strobe_slider.value() > 0 else 100
             self.strobe_slider.blockSignals(True)
             self.strobe_slider.setValue(pct)
             self.strobe_slider.blockSignals(False)
-            for pl in self._target_placements():
-                fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
-                if fx is not None:
-                    fx.set_strobe_percent(pct)
-            self._update_status("Затвор открыт (FLASH активен).")
-            return
-        self.strobe_slider.blockSignals(True)
-        self.strobe_slider.setValue(0)
-        self.strobe_slider.blockSignals(False)
+        elif self.strobe_slider.value() > 0:
+            pct = self.strobe_slider.value()
+
         for pl in self._target_placements():
+            if pl.id == "rgbw_1":
+                continue
             fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
             if fx is not None:
-                fx.set_shutter_open()
-        self._update_status("Затвор открыт (ровный луч).")
+                if pct > 0:
+                    fx.set_strobe_percent(pct)
+                else:
+                    fx.set_shutter_open()
+        self._update_status(f"Затвор открыт (строб {pct}%)." if pct > 0 else "Затвор открыт (ровный луч).")
 
     def _on_shutter_closed(self) -> None:
-        self.strobe_slider.blockSignals(True)
-        self.strobe_slider.setValue(0)
-        self.strobe_slider.blockSignals(False)
         for pl in self._target_placements():
+            if pl.id == "rgbw_1":
+                continue
             fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
             if fx is not None:
                 fx.set_shutter_closed()
-        self._update_status("Затвор закрыт.")
+        self._update_status("Затвор закрыт (настройки строба и цвета сохранены).")
 
     def _on_strobe_changed(self, pct: int) -> None:
+        if hasattr(self, "shutter_toggle_btn") and not self.shutter_toggle_btn.isChecked():
+            return
         for pl in self._target_placements():
+            if pl.id == "rgbw_1":
+                continue
             fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
             if fx is not None:
                 fx.set_strobe_percent(pct)
@@ -1997,9 +2072,28 @@ class MainWindow(QMainWindow):
             self.driver_combo.setCurrentText(cur_drv)
             self.driver_combo.blockSignals(False)
 
+    def _sync_color_toggle_buttons(self, active_color: str | None) -> None:
+        for c, b in getattr(self, "_color_toggle_btns", []):
+            b.blockSignals(True)
+            b.setChecked(active_color is not None and c == active_color)
+            b.blockSignals(False)
+
+    def _on_color_toggle(self, color_name: str, hex_code: str, checked: bool) -> None:
+        if checked:
+            self._on_color_clicked(color_name, hex_code)
+        else:
+            self._on_color_clicked("white", COLOR_HEX["white"])
+
     def _on_color_clicked(self, color_name: str, hex_code: str) -> None:
-        self._active_color = (color_name, hex_code)
+        if color_name == "white":
+            self._active_color = None
+            self._sync_color_toggle_buttons(None)
+        else:
+            self._active_color = (color_name, hex_code)
+            self._sync_color_toggle_buttons(color_name)
         for pl in self._target_placements():
+            if pl.id == "rgbw_1":
+                continue
             pl.beam_hex = hex_code
             fx = self.canvas.stage_scene.fixtures_map.get(pl.id)
             if fx is not None:

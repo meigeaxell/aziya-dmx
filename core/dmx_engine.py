@@ -12,7 +12,7 @@ class DMXEngine:
         self,
         driver: BaseDMXDriver,
         fps: float = 40.0,
-        smoothing: float = 0.25,
+        smoothing: float = 0.42,
     ) -> None:
         self.driver = driver
         self.fps = fps

@@ -73,10 +73,10 @@ class VenueAndUITests(unittest.TestCase):
             self.assertEqual(mock.last_frame[8], 11)
             self.assertEqual(mock.last_frame[10], 17)
             self.assertEqual(mock.last_frame[13], 143)
-            # RGBW Wash @ DMX 161 (0-based 160): ch6=dimmer(255), ch7=strobe(0=steady open), ch8=red(255), ch9=green(0)
-            self.assertEqual(mock.last_frame[160 + 5], 255)
+            # Laser @ DMX 161 (0-based 160) stays OFF on startup until explicitly toggled
+            self.assertEqual(mock.last_frame[160 + 5], 0)
             self.assertEqual(mock.last_frame[160 + 6], 0)
-            self.assertEqual(mock.last_frame[160 + 7], 255)
+            self.assertEqual(mock.last_frame[160 + 7], 0)
             self.assertEqual(mock.last_frame[160 + 8], 0)
 
             # Toggle blackout + strike discharge lamps (18 discharge heads, 1 Laser skipped)
@@ -270,10 +270,10 @@ class VenueAndUITests(unittest.TestCase):
             # 4. Prism & Rotating Prism activate both prism insertion and prism_rot across all 4 models
             win._prism_toggle_btns[1][1].click()  # Призма Вращ
             engine.tick(now=17.0)
-            self.assertEqual((mock.last_frame[0 + 13], mock.last_frame[0 + 14]), (143, 193))      # 7R ch14+ch15
+            self.assertEqual((mock.last_frame[0 + 13], mock.last_frame[0 + 14]), (143, 159))      # 7R ch14+ch15
             self.assertEqual((mock.last_frame[96 + 10], mock.last_frame[96 + 11]), (95, 227))     # LT-380W ch11+ch12
-            self.assertEqual((mock.last_frame[235 + 15], mock.last_frame[235 + 16]), (143, 197))  # Beam18 ch16+ch17
-            self.assertEqual((mock.last_frame[400 + 15], mock.last_frame[400 + 16]), (255, 209))  # Beam250 ch16+ch17
+            self.assertEqual((mock.last_frame[235 + 15], mock.last_frame[235 + 16]), (143, 225))  # Beam18 ch16+ch17
+            self.assertEqual((mock.last_frame[400 + 15], mock.last_frame[400 + 16]), (255, 225))  # Beam250 ch16+ch17
 
             win._prism_toggle_btns[1][1].click()  # Off -> prism_open + prism_rot_idle
             engine.tick(now=18.0)
@@ -305,19 +305,33 @@ class VenueAndUITests(unittest.TestCase):
             self.assertEqual(mock.last_frame[0 + 6], 240)
             self.assertEqual(mock.last_frame[0 + 8], 51)
             self.assertEqual(mock.last_frame[0 + 10], 10)
-            self.assertEqual((mock.last_frame[0 + 13], mock.last_frame[0 + 14]), (143, 193))
+            self.assertEqual((mock.last_frame[0 + 13], mock.last_frame[0 + 14]), (143, 159))
             self.assertEqual([mock.last_frame[160 + i] for i in range(10)], [242, 48, 0, 10, 0, 0, 43, 85, 127, 20])
 
-            # 7. Closing & reopening shutter keeps FLASH active; INIT blacks out dimmer
+            # 7. Color toggle returns to base white on second click; Shutter never loses strobe/flash; INIT toggles ON/OFF
+            blue_btn = next(b for c, b in win._color_toggle_btns if c == "blue")
+            self.assertTrue(blue_btn.isChecked())
+            blue_btn.click()  # uncheck -> returns to white (3 on 7R)
+            engine.tick(now=21.5)
+            self.assertEqual(mock.last_frame[0 + 8], 3)
+
             win.shutter_toggle_btn.click()  # close
+            self.assertEqual(win.strobe_slider.value(), 100)  # strobe/flash preserved!
             win.shutter_toggle_btn.click()  # open
             self.assertTrue(win.flash_btn.isChecked())
             engine.tick(now=22.0)
             self.assertEqual(mock.last_frame[0 + 6], 240)
-            win._on_sunlite_init()
+
+            win.init_btn.click()  # INIT ON -> dimmer 0, laser parked at 0
             engine.tick(now=23.0)
+            self.assertTrue(win.init_btn.isChecked())
             self.assertEqual(mock.last_frame[0 + 7], 0)
             self.assertEqual((mock.last_frame[160 + 0], mock.last_frame[160 + 1], mock.last_frame[160 + 5]), (0, 0, 0))
+            win.init_btn.click()  # INIT OFF -> dimmer restored to 255, laser still OFF
+            engine.tick(now=24.0)
+            self.assertFalse(win.init_btn.isChecked())
+            self.assertEqual(mock.last_frame[0 + 7], 255)
+            self.assertEqual(mock.last_frame[160 + 5], 0)
 
             win.close()
         mock.close()

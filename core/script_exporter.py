@@ -243,7 +243,7 @@ def run_show(
     cur_pan = {f["id"]: 32768.0 for f in fixtures}
     cur_tilt = {f["id"]: 32768.0 for f in fixtures}
     universe_buf = bytearray(512)
-    smoothing = float(SHOW_DATA.get("smoothing", 0.25))
+    smoothing = float(SHOW_DATA.get("smoothing", 0.42))
 
     try:
         if lamp_action in ("on", "off", "reset"):
@@ -416,7 +416,7 @@ def export_standalone_script(
     venue: VenueConfig,
     cues: list[SceneCue] | ShowBook,
     profiles_dir: Path,
-    smoothing: float = 0.25,
+    smoothing: float = 0.42,
 ) -> Path:
     cue_list = cues.cues if isinstance(cues, ShowBook) else list(cues)
     packed_fixtures = []
