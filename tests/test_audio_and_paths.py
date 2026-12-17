@@ -1,11 +1,10 @@
 from __future__ import annotations
 
+import math
 import os
 import tempfile
 import unittest
 from pathlib import Path
-
-import numpy as np
 
 from core.app_paths import ensure_user_config_seeded
 from core.audio_reactor import AudioAnalyzer, AudioSettings, DEFAULT_SAMPLE_RATE
@@ -60,9 +59,11 @@ class AudioAnalyzerTests(unittest.TestCase):
         n_blocks = int(4.0 * sr / block)
         saw_active = False
         for b in range(n_blocks):
-            ts = (np.arange(block, dtype=np.float32) + b * block) / sr
-            phase = np.mod(ts, 0.5)
-            kick = (0.8 * np.exp(-phase * 18.0) * np.sin(2.0 * np.pi * 70.0 * phase)).astype(np.float32)
+            kick = []
+            for i in range(block):
+                ts = (b * block + i) / sr
+                phase = ts % 0.5
+                kick.append(0.8 * math.exp(-phase * 18.0) * math.sin(2.0 * math.pi * 70.0 * phase))
             frame = an.feed(kick, now_t=t)
             if not frame.is_silent:
                 saw_active = True
@@ -74,7 +75,7 @@ class AudioAnalyzerTests(unittest.TestCase):
 
         # Now feed pure silence -> noise gate must flag silence and not fire new beats
         prev_beats = frame.beat_count
-        silence = np.zeros(block, dtype=np.float32)
+        silence = [0.0] * block
         for _ in range(10):
             frame = an.feed(silence, now_t=t)
             t += block / sr

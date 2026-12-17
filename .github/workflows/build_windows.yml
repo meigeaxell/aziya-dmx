@@ -39,7 +39,11 @@ jobs:
           python-version: "3.11"
           architecture: "x64"
       - run: pip install -r requirements.txt pyinstaller
-      - run: pyinstaller --noconfirm --noconsole --paths . --add-data "config;config" --collect-data _sounddevice_data main.py --name DMXCanvas
+      - run: pyinstaller --noconfirm --noconsole --paths . --add-data "config;config" --collect-data _sounddevice_data --hidden-import _cffi_backend main.py --name DMXCanvas
+      - shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist/DMXCanvas/DMXCanvas.exe" -ArgumentList "--demo 0.2 --driver mock" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "DMXCanvas.exe smoke test failed with exit code $($p.ExitCode)" }
       - uses: actions/download-artifact@v4
         with:
           name: x86-helpers

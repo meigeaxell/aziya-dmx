@@ -1,15 +1,16 @@
 from __future__ import annotations
 
+import array
+import cmath
 import json
 import math
+import random
 import threading
 import time
 from collections import deque
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
-
-import numpy as np
+from typing import Any, Sequence
 
 from models.venue import atomic_write_text
 
@@ -21,6 +22,44 @@ except Exception:
 NUM_BARS = 28
 DEFAULT_SAMPLE_RATE = 44100
 FFT_SIZE = 1024
+
+# Precomputed Hann window, bit-reversal table, and radix-2 FFT twiddle factors (zero numpy dependency)
+_HANN = [0.5 - 0.5 * math.cos(2.0 * math.pi * i / (FFT_SIZE - 1)) for i in range(FFT_SIZE)]
+_FFT_BITS = FFT_SIZE.bit_length() - 1
+_BIT_REV = [int(f"{i:0{_FFT_BITS}b}"[::-1], 2) for i in range(FFT_SIZE)]
+_TWIDDLES: list[list[complex]] = []
+_len = 2
+while _len <= FFT_SIZE:
+    _half = _len // 2
+    _step = -2.0 * math.pi / _len
+    _TWIDDLES.append([cmath.rect(1.0, _step * k) for k in range(_half)])
+    _len <<= 1
+
+
+def _rfft_magnitudes(samples: Sequence[float]) -> list[float]:
+    """Pure-Python 1024-point radix-2 FFT returning magnitudes for bins 0..N/2 (~0.8 ms)."""
+    a = [complex(samples[_BIT_REV[i]] * _HANN[_BIT_REV[i]], 0.0) for i in range(FFT_SIZE)]
+    length = 2
+    lvl = 0
+    while length <= FFT_SIZE:
+        half = length // 2
+        w_tbl = _TWIDDLES[lvl]
+        for start in range(0, FFT_SIZE, length):
+            for k in range(half):
+                u = a[start + k]
+                v = a[start + k + half] * w_tbl[k]
+                a[start + k] = u + v
+                a[start + k + half] = u - v
+        length <<= 1
+        lvl += 1
+    inv = 1.0 / (FFT_SIZE * 0.25)
+    return [abs(a[i]) * inv for i in range(FFT_SIZE // 2 + 1)]
+
+
+def _bin_for_freq(freq_hz: float, sr: int) -> int:
+    n_bins = FFT_SIZE // 2 + 1
+    idx = int(round(freq_hz * FFT_SIZE / max(1, sr)))
+    return max(1, min(n_bins - 1, idx))
 
 
 def sounddevice_available() -> bool:
@@ -117,15 +156,14 @@ class AudioFrame:
 
 
 class AudioAnalyzer:
-    """Real-time FFT spectrum & bass beat detector (pure numpy, unit-testable)."""
+    """Real-time FFT spectrum & bass beat detector (pure Python stdlib, zero numpy)."""
 
     def __init__(self, settings: AudioSettings | None = None, sample_rate: int = DEFAULT_SAMPLE_RATE) -> None:
         self.settings = settings or AudioSettings()
         self.sample_rate = max(8000, int(sample_rate))
-        self._window = np.hanning(FFT_SIZE).astype(np.float32)
-        self._ring = np.zeros(FFT_SIZE, dtype=np.float32)
-        self._bars = np.zeros(NUM_BARS, dtype=np.float32)
-        self._peaks = np.zeros(NUM_BARS, dtype=np.float32)
+        self._ring: list[float] = [0.0] * FFT_SIZE
+        self._bars: list[float] = [0.0] * NUM_BARS
+        self._peaks: list[float] = [0.0] * NUM_BARS
         self._bass_hist: deque[float] = deque(maxlen=28)
         self._beat_times: deque[float] = deque(maxlen=12)
         self._agc_env = 0.12
@@ -141,17 +179,16 @@ class AudioAnalyzer:
 
     @staticmethod
     def _build_band_edges(sr: int) -> list[tuple[int, int]]:
-        freqs = np.fft.rfftfreq(FFT_SIZE, d=1.0 / sr)
+        n_bins = FFT_SIZE // 2 + 1
         f_min = 35.0
         f_max = min(14000.0, sr * 0.45)
-        log_edges = np.geomspace(f_min, f_max, NUM_BARS + 1)
+        ratio = f_max / f_min
         edges: list[tuple[int, int]] = []
-        n_bins = len(freqs)
         for i in range(NUM_BARS):
-            lo = int(np.searchsorted(freqs, log_edges[i]))
-            hi = int(np.searchsorted(freqs, log_edges[i + 1]))
-            lo = max(1, min(n_bins - 1, lo))
-            hi = max(lo + 1, min(n_bins, hi))
+            f0 = f_min * (ratio ** (i / NUM_BARS))
+            f1 = f_min * (ratio ** ((i + 1) / NUM_BARS))
+            lo = _bin_for_freq(f0, sr)
+            hi = max(lo + 1, min(n_bins, _bin_for_freq(f1, sr)))
             edges.append((lo, hi))
         return edges
 
@@ -164,38 +201,40 @@ class AudioAnalyzer:
 
     def reset(self) -> None:
         with self._lock:
-            self._ring.fill(0.0)
-            self._bars.fill(0.0)
-            self._peaks.fill(0.0)
+            self._ring = [0.0] * FFT_SIZE
+            self._bars = [0.0] * NUM_BARS
+            self._peaks = [0.0] * NUM_BARS
             self._bass_hist.clear()
             self._beat_times.clear()
             self._beat_pulse = 0.0
             self._bpm = 0.0
             self._latest = AudioFrame()
 
-    def feed(self, samples: np.ndarray, now_t: float | None = None) -> AudioFrame:
+    def feed_int16_bytes(self, raw_bytes: bytes | bytearray | memoryview, now_t: float | None = None) -> AudioFrame:
+        arr = array.array("h")
+        arr.frombytes(raw_bytes)
+        inv = 1.0 / 32768.0
+        return self.feed([v * inv for v in arr], now_t=now_t)
+
+    def feed(self, samples: Sequence[float], now_t: float | None = None) -> AudioFrame:
         t = time.monotonic() if now_t is None else float(now_t)
-        mono = np.asarray(samples, dtype=np.float32)
-        if mono.ndim > 1:
-            mono = mono.mean(axis=1)
-        if mono.size == 0:
+        n_in = len(samples)
+        if n_in == 0:
             return self.snapshot()
 
         with self._lock:
             dt = max(0.005, min(0.2, t - self._last_feed_t)) if self._last_feed_t > 0.0 else 0.023
             self._last_feed_t = t
 
-            if mono.size >= FFT_SIZE:
-                self._ring[:] = mono[-FFT_SIZE:]
+            if n_in >= FFT_SIZE:
+                self._ring = [float(x) for x in samples[-FFT_SIZE:]]
             else:
-                shift = mono.size
-                self._ring[:-shift] = self._ring[shift:]
-                self._ring[-shift:] = mono
+                self._ring = self._ring[n_in:] + [float(x) for x in samples]
 
             cfg = self.settings
-            rms = float(np.sqrt(np.mean(self._ring * self._ring)) + 1e-9)
+            ring = self._ring
+            rms = math.sqrt(sum(x * x for x in ring) / FFT_SIZE + 1e-12)
             if cfg.agc_enabled:
-                # Track loud envelope quickly, release slowly so silence isn't boosted instantly
                 if rms > self._agc_env:
                     self._agc_env = self._agc_env * 0.85 + rms * 0.15
                 else:
@@ -205,40 +244,37 @@ class AudioAnalyzer:
                 agc_gain = 1.0
 
             total_gain = max(0.05, float(cfg.gain)) * agc_gain
-            scaled = self._ring * total_gain
-            level = min(1.0, float(np.sqrt(np.mean(scaled * scaled))) * 2.2)
+            scaled = [x * total_gain for x in ring]
+            level = min(1.0, rms * total_gain * 2.2)
 
-            spec = np.abs(np.fft.rfft(scaled * self._window)) / (FFT_SIZE * 0.25)
-            freqs = np.fft.rfftfreq(FFT_SIZE, d=1.0 / self.sample_rate)
+            spec = _rfft_magnitudes(scaled)
+            n_bins = len(spec)
 
-            raw_bars = np.zeros(NUM_BARS, dtype=np.float32)
-            for i, (lo, hi) in enumerate(self._band_edges):
-                val = float(np.mean(spec[lo:hi]))
-                # Mild perceptual lift for highs + soft compression into [0, 1]
-                lift = 1.0 + 0.55 * (i / max(1, NUM_BARS - 1))
-                raw_bars[i] = min(1.0, math.sqrt(max(0.0, val * lift * 1.45)))
-
-            # Smooth bar animation + floating peak-hold caps
             atk = 0.65
             rel = 0.22
-            for i in range(NUM_BARS):
-                target = float(raw_bars[i])
-                cur = float(self._bars[i])
-                self._bars[i] = cur + (target - cur) * (atk if target > cur else rel)
-                if self._bars[i] >= self._peaks[i]:
-                    self._peaks[i] = self._bars[i]
+            denom_bars = max(1, NUM_BARS - 1)
+            for i, (lo, hi) in enumerate(self._band_edges):
+                cnt = max(1, hi - lo)
+                val = sum(spec[lo:hi]) / cnt
+                lift = 1.0 + 0.55 * (i / denom_bars)
+                target = min(1.0, math.sqrt(max(0.0, val * lift * 1.45)))
+                cur = self._bars[i]
+                nxt = cur + (target - cur) * (atk if target > cur else rel)
+                self._bars[i] = nxt
+                if nxt >= self._peaks[i]:
+                    self._peaks[i] = nxt
                 else:
-                    self._peaks[i] = max(self._bars[i], self._peaks[i] - 0.55 * dt)
+                    self._peaks[i] = max(nxt, self._peaks[i] - 0.55 * dt)
 
             bass_hi = max(80.0, min(300.0, float(cfg.bass_high_hz)))
-            b_lo = max(1, int(np.searchsorted(freqs, 38.0)))
-            b_hi = max(b_lo + 1, int(np.searchsorted(freqs, bass_hi)))
-            m_hi = max(b_hi + 1, int(np.searchsorted(freqs, 2200.0)))
-            h_hi = max(m_hi + 1, int(np.searchsorted(freqs, min(12000.0, self.sample_rate * 0.45))))
+            b_lo = _bin_for_freq(38.0, self.sample_rate)
+            b_hi = max(b_lo + 1, min(n_bins, _bin_for_freq(bass_hi, self.sample_rate)))
+            m_hi = max(b_hi + 1, min(n_bins, _bin_for_freq(2200.0, self.sample_rate)))
+            h_hi = max(m_hi + 1, min(n_bins, _bin_for_freq(min(12000.0, self.sample_rate * 0.45), self.sample_rate)))
 
-            bass_raw = float(np.mean(spec[b_lo:b_hi]))
-            mid_raw = float(np.mean(spec[b_hi:m_hi]))
-            high_raw = float(np.mean(spec[m_hi:h_hi]))
+            bass_raw = sum(spec[b_lo:b_hi]) / max(1, b_hi - b_lo)
+            mid_raw = sum(spec[b_hi:m_hi]) / max(1, m_hi - b_hi)
+            high_raw = sum(spec[m_hi:h_hi]) / max(1, h_hi - m_hi)
 
             bass = min(1.0, math.sqrt(max(0.0, bass_raw * 1.65)))
             mid = min(1.0, math.sqrt(max(0.0, mid_raw * 1.85)))
@@ -277,8 +313,8 @@ class AudioAnalyzer:
                 self._beat_pulse = max(0.0, self._beat_pulse - dt * 4.2)
 
             frame = AudioFrame(
-                bars=self._bars.tolist(),
-                peaks=self._peaks.tolist(),
+                bars=list(self._bars),
+                peaks=list(self._peaks),
                 bass=bass,
                 mid=mid,
                 high=high,
@@ -313,7 +349,7 @@ class AudioAnalyzer:
 
 
 class AudioReactor:
-    """Manages audio capture (sounddevice mic/line-in OR synthetic test beat)."""
+    """Manages audio capture (sounddevice RawInputStream OR synthetic test beat)."""
 
     def __init__(self, settings: AudioSettings | None = None) -> None:
         self.settings = settings or AudioSettings()
@@ -355,15 +391,15 @@ class AudioReactor:
             sr = int(dev_info.get("default_samplerate", DEFAULT_SAMPLE_RATE)) if isinstance(dev_info, dict) else DEFAULT_SAMPLE_RATE
             self.analyzer.set_sample_rate(sr)
 
-            def _cb(indata: np.ndarray, _frames: int, _time_info: Any, _status: Any) -> None:
-                self.analyzer.feed(indata)
+            def _cb(indata: Any, _frames: int, _time_info: Any, _status: Any) -> None:
+                self.analyzer.feed_int16_bytes(bytes(indata))
 
-            self._stream = sd.InputStream(
+            self._stream = sd.RawInputStream(
                 device=device_index,
                 channels=1,
                 samplerate=sr,
                 blocksize=512,
-                dtype="float32",
+                dtype="int16",
                 callback=_cb,
             )
             self._stream.start()
@@ -400,24 +436,22 @@ class AudioReactor:
         block = 1024
         t_pos = 0
         beat_period = 60.0 / 124.0
-        rng = np.random.default_rng(42)
+        rng = random.Random(42)
+        two_pi = 2.0 * math.pi
         while not self._stop_evt.is_set():
-            ts = (np.arange(block, dtype=np.float32) + t_pos) / sr
+            pcm: list[float] = []
+            for i in range(block):
+                ts = (t_pos + i) / sr
+                pb = ts % beat_period
+                kick = 0.72 * math.exp(-pb * 18.0) * math.sin(two_pi * (55.0 + 75.0 * math.exp(-pb * 32.0)) * pb)
+                p2 = (ts - beat_period * 0.5) % beat_period
+                hat = 0.14 * math.exp(-p2 * 45.0) * rng.gauss(0.0, 1.0)
+                bp = ts % (beat_period * 2.0)
+                snare = 0.0
+                if bp >= beat_period:
+                    st = bp - beat_period
+                    snare = 0.25 * math.exp(-st * 24.0) * (math.sin(two_pi * 220.0 * st) + 0.6 * rng.gauss(0.0, 1.0))
+                pcm.append(kick + hat + snare)
             t_pos += block
-            phase_beat = np.mod(ts, beat_period)
-            # Punchy 65 Hz kick on every beat
-            kick_env = np.exp(-phase_beat * 18.0)
-            kick_freq = 55.0 + 75.0 * np.exp(-phase_beat * 32.0)
-            kick = 0.72 * kick_env * np.sin(2.0 * np.pi * kick_freq * phase_beat)
-            # Off-beat hi-hat & snare on beats 2 and 4
-            phase_2 = np.mod(ts - beat_period * 0.5, beat_period)
-            hat = 0.14 * np.exp(-phase_2 * 45.0) * rng.standard_normal(block).astype(np.float32)
-            bar_phase = np.mod(ts, beat_period * 2.0)
-            snare_t = np.maximum(0.0, bar_phase - beat_period)
-            snare_mask = (bar_phase >= beat_period).astype(np.float32)
-            snare = 0.25 * snare_mask * np.exp(-snare_t * 24.0) * (
-                np.sin(2.0 * np.pi * 220.0 * snare_t) + 0.6 * rng.standard_normal(block).astype(np.float32)
-            )
-            pcm = (kick + hat + snare).astype(np.float32)
             self.analyzer.feed(pcm)
             self._stop_evt.wait(block / sr)
