@@ -5,8 +5,8 @@ import re
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, Qt, QTimer
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer, QUrl
+from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from core.audio_reactor import AudioReactor, AudioSettings
 from core.dmx_engine import DMXEngine
 from core.drivers.artnet_driver import ArtNetDriver
 from core.drivers.dashard_win32 import DasHardDriver
@@ -50,6 +51,7 @@ from models.scene import (
     build_dp_plans_for_points,
 )
 from models.venue import COLOR_HEX, FixturePlacement, VenueConfig, atomic_write_text
+from ui.audio_panel import AudioPanel
 from ui.calibration_ui import CalibrationDialog
 from ui.canvas_3d import Stage3DWidget
 from ui.canvas_widget import StageCanvasWidget
@@ -75,8 +77,16 @@ class MainWindow(QMainWindow):
         self.profiles_dir = profiles_dir.resolve()
         self.show_path = (show_path or (self.venue_path.parent / "show.json")).resolve()
         self.hotkeys_path = self.venue_path.parent / "hotkeys.json"
+        self.audio_path = self.venue_path.parent / "audio.json"
         self.show_book = ShowBook.load(self.show_path)
         self.cue_player = CuePlayer()
+        self.audio_reactor = AudioReactor(AudioSettings.load(self.audio_path))
+        self._user_master_dimmer = 1.0
+        self._audio_last_beat_count = 0
+        self._audio_last_strong_beat_count = 0
+        self._audio_color_idx = 0
+        self._audio_flash_until = 0.0
+        self._audio_flash_active = False
 
         app = QApplication.instance()
         if isinstance(app, QApplication) and not app.styleSheet():
@@ -155,6 +165,13 @@ class MainWindow(QMainWindow):
         spacer.setFixedWidth(8)
         tb.addWidget(spacer)
 
+        self.audio_btn = QPushButton("Аудио")
+        self.audio_btn.setCheckable(True)
+        set_variant(self.audio_btn, "ghost")
+        self.audio_btn.setToolTip("Включить / выключить аудиореакцию (настройка во вкладке «Аудио»)")
+        self.audio_btn.toggled.connect(self._on_toolbar_audio_toggled)
+        tb.addWidget(self.audio_btn)
+
         home_btn = QPushButton("Центр [H]")
         set_variant(home_btn, "ghost")
         home_btn.clicked.connect(self._on_home)
@@ -200,6 +217,11 @@ class MainWindow(QMainWindow):
         load_btn = QPushButton("Открыть зал...")
         load_btn.clicked.connect(self._load_venue_dialog)
         stb.addWidget(load_btn)
+
+        cfg_dir_btn = QPushButton("Папка настроек")
+        cfg_dir_btn.setToolTip(f"Открыть папку с venue.json, show.json, hotkeys.json ({self.venue_path.parent})")
+        cfg_dir_btn.clicked.connect(self._open_config_dir)
+        stb.addWidget(cfg_dir_btn)
         stb.addSeparator()
 
         stb.addWidget(QLabel(" Выход: "))
@@ -953,8 +975,13 @@ class MainWindow(QMainWindow):
         sc_body.addLayout(pad_col, stretch=2)
         sc_root.addLayout(sc_body, stretch=1)
 
+        self.audio_panel = AudioPanel(self.audio_reactor, self)
+        self.audio_panel.activeChanged.connect(self._on_audio_active_changed)
+        self.audio_panel.settingsChanged.connect(self._save_audio_settings)
+
         self.main_tabs.addTab(canvas_tab, "Канвас")
         self.main_tabs.addTab(scenes_tab, "Сцены")
+        self.main_tabs.addTab(self.audio_panel, "Аудио")
         self.setCentralWidget(self.main_tabs)
         self._refresh_profile_combos()
         self._refresh_fixture_list()
@@ -1626,8 +1653,9 @@ class MainWindow(QMainWindow):
 
     def _on_frame_tick(self) -> None:
         now = time.monotonic()
+        speed_scale = self._process_audio_frame(now)
         if self.cue_player.active_cue is not None:
-            self.cue_player.update(self.venue, self.canvas.stage_scene.fixtures_map, now)
+            self.cue_player.update(self.venue, self.canvas.stage_scene.fixtures_map, now, speed_scale=speed_scale)
         if self._motion_tracks:
             pl_by_id = {pl.id: pl for pl in self.venue.fixtures}
             for tr in self._motion_tracks:
@@ -2269,10 +2297,111 @@ class MainWindow(QMainWindow):
     def _on_master_changed(self, pct: int) -> None:
         if hasattr(self, "master_val_lbl"):
             self.master_val_lbl.setText(f"{pct}%")
-        self.engine.master_dimmer = pct / 100.0
+        self._user_master_dimmer = pct / 100.0
+        self.engine.master_dimmer = self._user_master_dimmer
         self.canvas.stage_scene.master_dimmer = self.engine.master_dimmer
         self.canvas.stage_scene.update()
         self.canvas_3d.update()
+
+    def _open_config_dir(self) -> None:
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.venue_path.parent)))
+
+    def _save_audio_settings(self) -> None:
+        try:
+            self.audio_reactor.settings.save(self.audio_path)
+        except Exception:
+            pass
+
+    def _on_toolbar_audio_toggled(self, checked: bool) -> None:
+        if hasattr(self, "audio_panel"):
+            self.audio_panel.set_audio_active(checked)
+
+    def _on_audio_active_changed(self, active: bool) -> None:
+        self.audio_btn.blockSignals(True)
+        self.audio_btn.setChecked(active)
+        self.audio_btn.blockSignals(False)
+        self._audio_last_beat_count = 0
+        self._audio_last_strong_beat_count = 0
+        if not active:
+            self._release_audio_flash()
+            self.engine.master_dimmer = self._user_master_dimmer
+            self.canvas.stage_scene.master_dimmer = self._user_master_dimmer
+            self.audio_btn.setText("Аудио")
+            self._update_status("Аудиореакция выключена")
+        else:
+            mode = "тест-бит 124 BPM" if self.audio_reactor.is_test_mode else "микрофон/вход"
+            self._update_status(f"Аудиореакция включена ({mode})")
+
+    def _release_audio_flash(self) -> None:
+        if not self._audio_flash_active:
+            return
+        self._audio_flash_active = False
+        self._audio_flash_until = 0.0
+        if not self.sc_flash_btn.isChecked():
+            for fx in self.canvas.stage_scene.fixtures_map.values():
+                fx.strobe = 0
+
+    def _process_audio_frame(self, now: float) -> float:
+        if not self.audio_reactor.is_running:
+            if hasattr(self, "audio_panel") and self.audio_panel.isVisible():
+                self.audio_panel.update_visual(self.audio_reactor.snapshot())
+            return 1.0
+
+        frame = self.audio_reactor.snapshot()
+        if hasattr(self, "audio_panel") and self.audio_panel.isVisible():
+            self.audio_panel.update_visual(frame)
+
+        bpm_txt = f" {frame.bpm:.0f}" if frame.bpm > 0 else ""
+        dot = "●" if frame.beat_pulse > 0.35 else "○"
+        self.audio_btn.setText(f"{dot} Аудио{bpm_txt}")
+
+        cfg = self.audio_reactor.settings
+        speed_scale = 1.0
+        if cfg.react_speed:
+            if frame.is_silent:
+                speed_scale = max(0.15, cfg.speed_min * 0.7)
+            else:
+                drive = min(1.0, 0.55 * frame.bass + 0.45 * frame.beat_pulse)
+                speed_scale = cfg.speed_min + (cfg.speed_max - cfg.speed_min) * drive
+
+        if cfg.react_dimmer and not self.blackout_btn.isChecked():
+            if frame.is_silent:
+                eff = self._user_master_dimmer
+            else:
+                depth = max(0.0, min(0.9, cfg.dimmer_depth))
+                punch = max(frame.beat_pulse, frame.bass)
+                eff = self._user_master_dimmer * ((1.0 - depth) + depth * punch)
+            self.engine.master_dimmer = eff
+            self.canvas.stage_scene.master_dimmer = eff
+
+        if frame.beat_count > self._audio_last_beat_count:
+            self._audio_last_beat_count = frame.beat_count
+            if cfg.react_color and (frame.beat_count % max(1, cfg.color_every_beats) == 0):
+                palette = ("cyan", "blue", "magenta", "orange", "yellow", "green", "red", "white")
+                cname = palette[self._audio_color_idx % len(palette)]
+                self._audio_color_idx += 1
+                self._apply_color(cname, COLOR_HEX[cname])
+            if cfg.react_scene and len(self.show_book.cues) >= 2 and (frame.beat_count % max(1, cfg.scene_every_beats) == 0):
+                nxt = ((self._active_cue_idx or 0) + 1) % len(self.show_book.cues)
+                self._trigger_cue_index(nxt)
+
+        if cfg.react_flash and not self.sc_flash_btn.isChecked():
+            if frame.strong_beat_count > self._audio_last_strong_beat_count:
+                self._audio_last_strong_beat_count = frame.strong_beat_count
+                self._audio_flash_active = True
+                self._audio_flash_until = now + 0.18
+                for fx in self.canvas.stage_scene.fixtures_map.values():
+                    fx.strobe = 220
+            elif self._audio_flash_active and now >= self._audio_flash_until:
+                self._release_audio_flash()
+        elif self._audio_flash_active:
+            self._release_audio_flash()
+
+        return speed_scale
+
+    def closeEvent(self, event) -> None:  # type: ignore[override]
+        self.audio_reactor.stop()
+        super().closeEvent(event)
 
     def _on_blackout_toggled(self, active: bool) -> None:
         self.engine.set_blackout(active)

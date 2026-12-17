@@ -7,6 +7,7 @@ import sys
 import time
 from pathlib import Path
 
+from core.app_paths import bundle_root, ensure_user_config_seeded, resource_path
 from core.dmx_engine import DMXEngine
 from core.drivers.artnet_driver import ArtNetDriver
 from core.drivers.base import BaseDMXDriver
@@ -16,12 +17,14 @@ from core.drivers.mock_driver import MockDriver
 from models.fixture import U16_CENTER, Fixture, FixtureProfile
 from models.venue import VenueConfig
 
-ROOT_DIR = Path(__file__).resolve().parent
+ROOT_DIR = bundle_root()
 
 
-def resource_path(rel: str) -> Path:
-    base = Path(getattr(sys, "_MEIPASS", ROOT_DIR))
-    return base / rel
+def _resolve_profiles_dir(venue_file: Path) -> Path:
+    local_profiles = venue_file.parent / "profiles"
+    if local_profiles.is_dir() and any(local_profiles.glob("*.json")):
+        return local_profiles.resolve()
+    return resource_path("config/profiles").resolve()
 
 
 def create_driver(kind: str, artnet_host: str, artnet_universe: int) -> BaseDMXDriver:
@@ -99,7 +102,7 @@ def run_show_headless(
     from models.scene import CuePlayer, ShowBook
 
     venue = VenueConfig.load(venue_file)
-    profiles_dir = resource_path("config/profiles")
+    profiles_dir = _resolve_profiles_dir(venue_file)
     book = ShowBook.load(show_file)
     fx_map = {}
     for pl in venue.fixtures:
@@ -127,7 +130,7 @@ def run_gui(engine: DMXEngine, venue_file: Path, use_theme: bool = True) -> int:
     from ui.main_window import MainWindow
 
     venue = VenueConfig.load(venue_file) if venue_file.is_file() else VenueConfig()
-    profiles_dir = resource_path("config/profiles")
+    profiles_dir = _resolve_profiles_dir(venue_file)
     app = QApplication(sys.argv)
     if use_theme:
         from ui.dmx_theme import apply_theme
@@ -158,7 +161,7 @@ def main() -> int:
     parser.add_argument("--driver", choices=("auto", "lshard", "mock", "artnet", "dashard"), default="auto")
     parser.add_argument("--artnet-host", default="127.0.0.1")
     parser.add_argument("--universe", type=int, default=0)
-    parser.add_argument("--venue", default=str(ROOT_DIR / "config/venue.json"), help="Path to venue.json")
+    parser.add_argument("--venue", default="", help="Path to venue.json (defaults to persistent user config)")
     parser.add_argument("--demo", type=float, default=0.0, help="Run headless motion demo for N seconds instead of GUI")
     parser.add_argument("--play-show", default="", help="Play show.json headlessly via real DMXEngine without GUI")
     parser.add_argument("--loop", action="store_true", help="Loop headless --play-show indefinitely")
@@ -171,7 +174,11 @@ def main() -> int:
         from ui.dmx_theme import run_theme_demo
         return run_theme_demo()
 
-    venue_path = Path(args.venue).resolve()
+    if args.venue:
+        venue_path = Path(args.venue).resolve()
+    else:
+        cfg_dir = ensure_user_config_seeded()
+        venue_path = (cfg_dir / "venue.json").resolve()
     driver = create_driver(args.driver, args.artnet_host, args.universe)
     engine = start_engine_with_fallback(
         driver, args.artnet_host, args.universe, try_dashard_fallback=(args.driver == "auto")

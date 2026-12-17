@@ -103,7 +103,7 @@ class VenueAndUITests(unittest.TestCase):
                 engine.tick(now=300.0 + step * 0.025)
             self.assertEqual(len(mock.last_frame), 512)
 
-            self.assertEqual(win.main_tabs.count(), 2)
+            self.assertEqual(win.main_tabs.count(), 3)
             self.assertEqual(win.side_tabs.count(), 2)
             self.assertTrue(win.settings_toolbar.isHidden())
             # Switch to Scenes tab and test Sunlite INIT, FLASH, toggle Shutter/Gobo/Prism & button hotkeys

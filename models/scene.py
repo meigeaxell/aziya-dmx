@@ -280,6 +280,8 @@ class CuePlayer:
     def __init__(self) -> None:
         self.active_cue: SceneCue | None = None
         self._start_t = 0.0
+        self._last_t = 0.0
+        self._motion_t = 0.0
         self._from_state: dict[str, tuple[float, float, float, int]] = {}
         self._from_raw: dict[str, tuple[float, float]] = {}
         self._only_ids: set[str] | None = None
@@ -317,6 +319,8 @@ class CuePlayer:
 
         self.active_cue = cue
         self._start_t = now_t
+        self._last_t = now_t
+        self._motion_t = 0.0
         self._only_ids = set(only_ids) if only_ids else None
         self._chase_dp_plans = {}
 
@@ -361,11 +365,21 @@ class CuePlayer:
         self._only_ids = None
         self._chase_dp_plans = {}
 
-    def update(self, venue: VenueConfig, fixtures_map: dict[str, Fixture], now_t: float) -> bool:
+    def update(
+        self,
+        venue: VenueConfig,
+        fixtures_map: dict[str, Fixture],
+        now_t: float,
+        speed_scale: float = 1.0,
+    ) -> bool:
         cue = self.active_cue
         if cue is None:
             return False
         elapsed = max(0.0, now_t - self._start_t)
+        dt = max(0.0, now_t - self._last_t)
+        self._last_t = now_t
+        self._motion_t += dt * max(0.0, float(speed_scale))
+        motion_t = self._motion_t
         alpha = 1.0 if cue.fade_time <= 0.001 else min(1.0, elapsed / cue.fade_time)
 
         targets = venue.fixtures if cue.group == "all" else [pl for pl in venue.fixtures if pl.group == cue.group]
@@ -377,7 +391,7 @@ class CuePlayer:
             uv_list = evaluate_path_targets(
                 cue.points,
                 len(targets),
-                elapsed,
+                motion_t,
                 bpm=cue.bpm,
                 closed=cue.closed,
                 size=cue.size,
@@ -387,7 +401,7 @@ class CuePlayer:
             period = max(0.2, 240.0 / max(5.0, cue.bpm))
             n_t = max(1, len(targets))
             chase_uvs = {
-                pl.id: (uv, ((elapsed / period) - (idx_t * cue.phase_spread / n_t)) % 1.0)
+                pl.id: (uv, ((motion_t / period) - (idx_t * cue.phase_spread / n_t)) % 1.0)
                 for idx_t, (pl, uv) in enumerate(zip(targets, uv_list))
             }
 
@@ -410,7 +424,7 @@ class CuePlayer:
                     dp_plan = self._chase_dp_plans.get(pl.id)
             elif st is not None and len(st.motion) >= 2:
                 n = len(st.motion)
-                pos = ((elapsed % st.motion_period) / st.motion_period) * n
+                pos = ((motion_t % st.motion_period) / st.motion_period) * n
                 i0 = int(pos) % n
                 i1 = (i0 + 1) % n
                 frac = pos - int(pos)

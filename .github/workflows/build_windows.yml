@@ -39,7 +39,7 @@ jobs:
           python-version: "3.11"
           architecture: "x64"
       - run: pip install -r requirements.txt pyinstaller
-      - run: pyinstaller --noconfirm --noconsole --paths . --add-data "config;config" main.py --name DMXCanvas
+      - run: pyinstaller --noconfirm --noconsole --paths . --add-data "config;config" --collect-data _sounddevice_data main.py --name DMXCanvas
       - uses: actions/download-artifact@v4
         with:
           name: x86-helpers
