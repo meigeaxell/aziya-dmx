@@ -4,7 +4,6 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from core.calibration import CalibrationCorners
 from core.floor_calibration import FLOOR_LENGTH_M, FLOOR_WIDTH_M, FloorCalibrationModel
 from models.fixture import U16_CENTER, U16_MAX, Fixture, FixtureProfile
 
@@ -18,6 +17,15 @@ COLOR_HEX: dict[str, str] = {
     "magenta": "#ff2d55",
     "cyan": "#5ac8fa",
 }
+
+
+def atomic_write_text(path: str | Path, content: str) -> None:
+    """Атомарная запись файла через временный файл в той же директории (защита от обнуления при сбое питания)."""
+    out = Path(path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(f".{out.name}.tmp")
+    tmp.write_text(content, encoding="utf-8")
+    tmp.replace(out)
 
 
 @dataclass
@@ -38,11 +46,10 @@ class FixturePlacement:
     tilt_max: int = U16_MAX
     target_u: float = 0.5
     target_v: float = 0.5
+    target_z: float = 0.0
     beam_hex: str = "#5ac8fa"
-    calibration: CalibrationCorners = field(default_factory=CalibrationCorners)
     floor_cal: FloorCalibrationModel | None = None
     previous_floor_cal: FloorCalibrationModel | None = None
-    use_inverse_camera: bool = True  # Feature flag for v2 inverse-camera model
 
     def apply_floor_calibration(self, model: FloorCalibrationModel) -> None:
         if self.floor_cal is not None:
@@ -56,8 +63,7 @@ class FixturePlacement:
         return True
 
     def sync_fixture_calibration_flags(self, fx: Fixture) -> None:
-        has_cal = bool(self.use_inverse_camera and self.floor_cal is not None)
-        fx.calibrated_raw_mode = has_cal
+        fx.calibrated_raw_mode = self.floor_cal is not None
         if self.floor_cal is not None:
             self.floor_cal.pan_raw_min = float(self.pan_min)
             self.floor_cal.pan_raw_max = float(self.pan_max)
@@ -74,50 +80,32 @@ class FixturePlacement:
         self,
         u: float,
         v: float,
-        front_edge: str = "top",
+        front_edge: str = "right",
         venue_w: float = FLOOR_WIDTH_M,
         venue_d: float = FLOOR_LENGTH_M,
         prev_pan: float = float(U16_CENTER),
         prev_tilt: float = float(U16_CENTER),
         z_m: float = 0.0,
     ) -> tuple[tuple[float, float] | None, str, float]:
-        """
-        Solve (u, v, z_m) -> verified (pan_raw, tilt_raw), returning (raw_pair | None, status_reason, blank_hold_s).
-        Never clamps unreachable targets and never falls back to raw interpolation when calibrated.
-        """
-        if self.use_inverse_camera and self.floor_cal is not None:
+        """Решает (u, v, z_m) -> проверенные (pan_raw, tilt_raw), возвращая (raw_pair | None, reason, blank_hold_s)."""
+        if self.floor_cal is not None:
             cal = self.floor_cal
             x, y = cal.uv_to_floor_xy(u, v)
             cand, reason = cal.solve_ik(x, y, prev_pan_raw=prev_pan, prev_tilt_raw=prev_tilt, z=z_m)
             if cand is None:
                 return (None, reason, 0.0)
             hold_s = 0.0
-            prev_angs = cal.raw_to_angles_deg(prev_pan, prev_tilt)
-            if prev_angs is not None:
-                adp = abs(cand.pan_deg - prev_angs[0])
-                adt = abs(cand.tilt_deg - prev_angs[1])
-                if adp > 95.0 or adt > 75.0:
-                    hold_s = max(
-                        adp / max(10.0, cal.max_pan_speed_deg_s),
-                        adt / max(10.0, cal.max_tilt_speed_deg_s),
-                    ) + 0.05
+            prev_p_deg, prev_t_deg = cal.raw_to_angles_deg(prev_pan, prev_tilt)
+            adp = abs(cand.pan_deg - prev_p_deg)
+            adt = abs(cand.tilt_deg - prev_t_deg)
+            if adp > 95.0 or adt > 75.0:
+                hold_s = max(
+                    adp / max(10.0, cal.max_pan_speed_deg_s),
+                    adt / max(10.0, cal.max_tilt_speed_deg_s),
+                ) + 0.05
             return ((cand.pan_raw, cand.tilt_raw), "OK", hold_s)
 
-        if self.calibration.mode == "3d" and "pc" in self.calibration.calibrated_points:
-            cu = 0.0 if u < 0.0 else 1.0 if u > 1.0 else float(u)
-            cv = 0.0 if v < 0.0 else 1.0 if v > 1.0 else float(v)
-            p_i, t_i = self.calibration.map_3d(
-                fx_m=self.x_m,
-                fy_m=self.y_m,
-                tx_m=cu * venue_w,
-                ty_m=cv * venue_d,
-                mount=self.mount,
-                prev_pan_u16=round(prev_pan),
-                prev_tilt_u16=round(prev_tilt),
-            )
-            return ((float(p_i), float(t_i)), "OK", 0.0)
-
-        if self.mount == "truss" and self.calibration.is_default():
+        if self.mount == "truss":
             if front_edge == "bottom":
                 u, v = 1.0 - u, 1.0 - v
             elif front_edge == "left":
@@ -132,7 +120,7 @@ class FixturePlacement:
         self,
         u: float,
         v: float,
-        front_edge: str = "top",
+        front_edge: str = "right",
         venue_w: float = FLOOR_WIDTH_M,
         venue_d: float = FLOOR_LENGTH_M,
         prev_pan: float = float(U16_CENTER),
@@ -162,10 +150,8 @@ class FixturePlacement:
             "target_u": round(self.target_u, 4),
             "target_v": round(self.target_v, 4),
             "beam_hex": self.beam_hex,
-            "calibration": self.calibration.to_dict(),
             "floor_cal": self.floor_cal.to_dict() if self.floor_cal is not None else None,
             "previous_floor_cal": self.previous_floor_cal.to_dict() if self.previous_floor_cal is not None else None,
-            "use_inverse_camera": self.use_inverse_camera,
         }
 
     @classmethod
@@ -188,17 +174,21 @@ class FixturePlacement:
             target_u=float(raw.get("target_u", 0.5)),
             target_v=float(raw.get("target_v", 0.5)),
             beam_hex=str(raw.get("beam_hex", "#5ac8fa")),
-            calibration=CalibrationCorners.from_dict(raw.get("calibration")),  # type: ignore[arg-type]
             floor_cal=FloorCalibrationModel.from_dict(raw["floor_cal"]) if isinstance(raw.get("floor_cal"), dict) else None,  # type: ignore[arg-type]
             previous_floor_cal=(
                 FloorCalibrationModel.from_dict(raw["previous_floor_cal"])
                 if isinstance(raw.get("previous_floor_cal"), dict)
                 else None
             ),  # type: ignore[arg-type]
-            use_inverse_camera=bool(raw.get("use_inverse_camera", True)),
         )
 
-    def create_fixture(self, profiles_dir: Path) -> Fixture:
+    def create_fixture(
+        self,
+        profiles_dir: Path,
+        front_edge: str = "right",
+        venue_w: float = FLOOR_WIDTH_M,
+        venue_d: float = FLOOR_LENGTH_M,
+    ) -> Fixture:
         profile = FixtureProfile.from_json(profiles_dir / self.profile_file)
         fx = Fixture(
             id=self.id,
@@ -215,23 +205,21 @@ class FixturePlacement:
         )
         fx.dimmer = 255
         self.sync_fixture_calibration_flags(fx)
-        pan, tilt = self.aim_uv_to_u16(self.target_u, self.target_v)
+        pan, tilt = self.aim_uv_to_u16(self.target_u, self.target_v, front_edge=front_edge, venue_w=venue_w, venue_d=venue_d)
         fx.set_aim_u16(pan, tilt, snap=True)
         return fx
 
 
 @dataclass
 class VenueConfig:
-    name: str = "Main Hall"
+    name: str = "Aziya Hall"
     width_m: float = FLOOR_WIDTH_M
     depth_m: float = FLOOR_LENGTH_M
-    front_edge: str = "top"  # "top" | "bottom" | "left" | "right"
+    front_edge: str = "right"  # "top" | "bottom" | "left" | "right"
     background_image: str | None = None
     fixtures: list[FixturePlacement] = field(default_factory=list)
 
     def save(self, path: str | Path) -> None:
-        out = Path(path)
-        out.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "name": self.name,
             "width_m": round(self.width_m, 2),
@@ -240,17 +228,17 @@ class VenueConfig:
             "background_image": self.background_image.replace("\\", "/") if self.background_image else None,
             "fixtures": [f.to_dict() for f in self.fixtures],
         }
-        out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        atomic_write_text(path, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
 
     @classmethod
     def load(cls, path: str | Path) -> VenueConfig:
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
         bg = raw.get("background_image")
         return cls(
-            name=str(raw.get("name", "Main Hall")),
-            width_m=max(1.0, float(raw.get("width_m", 10.0))),
-            depth_m=max(1.0, float(raw.get("depth_m", 8.0))),
-            front_edge=str(raw.get("front_edge", "top")),
+            name=str(raw.get("name", "Aziya Hall")),
+            width_m=max(1.0, float(raw.get("width_m", FLOOR_WIDTH_M))),
+            depth_m=max(1.0, float(raw.get("depth_m", FLOOR_LENGTH_M))),
+            front_edge=str(raw.get("front_edge", "right")),
             background_image=str(bg).replace("\\", "/") if bg else None,
             fixtures=[FixturePlacement.from_dict(item) for item in raw.get("fixtures", [])],
         )

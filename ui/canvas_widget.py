@@ -60,14 +60,14 @@ class FixtureItem(QGraphicsObject):
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget | None = None) -> None:
         selected = self.isSelected()
         is_floor = self.placement.mount == "floor"
-        base_ring = QColor("#34c759") if is_floor else QColor("#5ac8fa")
-        ring_color = QColor("#ffd60a") if selected else base_ring
+        base_ring = QColor("#2fb675") if is_floor else QColor("#479ffa")
+        ring_color = QColor("#e8effc") if selected else base_ring
         fill_color = QColor(self.placement.beam_hex)
-        fill_color.setAlpha(220)
+        fill_color.setAlpha(210)
 
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QPen(ring_color, 2.8 if selected else 1.8))
-        painter.setBrush(QBrush(QColor("#1e2430")))
+        painter.setPen(QPen(ring_color, 2.4 if selected else 1.5))
+        painter.setBrush(QBrush(QColor("#1c212c")))
         if is_floor:
             painter.drawRoundedRect(QRectF(-13, -13, 26, 26), 4, 4)
         else:
@@ -127,19 +127,19 @@ class StageScene(QGraphicsScene):
         self.update()
 
     def drawBackground(self, painter: QPainter, rect: QRectF) -> None:
-        painter.fillRect(rect, QColor("#0d1017"))
+        painter.fillRect(rect, QColor("#111318"))
         w = self.venue.width_m * PX_PER_M
         h = self.venue.depth_m * PX_PER_M
         stage_rect = QRectF(0, 0, w, h)
 
-        painter.fillRect(stage_rect, QColor("#151a24"))
+        painter.fillRect(stage_rect, QColor("#181c25"))
         if self._bg_pixmap is not None:
             painter.setOpacity(0.45)
             painter.drawPixmap(stage_rect.toRect(), self._bg_pixmap)
             painter.setOpacity(1.0)
 
-        grid_pen = QPen(QColor("#252d3d"), 1.0)
-        label_pen = QPen(QColor("#6b7488"), 1.0)
+        grid_pen = QPen(QColor("#232937"), 1.0)
+        label_pen = QPen(QColor("#6d768a"), 1.0)
         painter.setFont(QFont("Sans Serif", 8))
 
         for xm in range(int(math.floor(self.venue.width_m)) + 1):
@@ -157,31 +157,32 @@ class StageScene(QGraphicsScene):
                 painter.setPen(label_pen)
                 painter.drawText(QPointF(-28, y + 4), f"{ym}m")
 
-        painter.setPen(QPen(QColor("#4a9eff"), 2.2))
+        painter.setPen(QPen(QColor("#395a84"), 1.6))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRect(stage_rect)
 
         # Canvas (0..1, 0..1) IS strictly the Dancefloor; architectural context sits around its 4 borders
         if self._bg_pixmap is None:
-            zfont = QFont("Sans Serif", 12, QFont.Weight.Bold)
+            zfont = QFont("Sans Serif", 11, QFont.Weight.DemiBold)
             painter.setFont(zfont)
-            painter.setPen(QColor(255, 255, 255, 36))
-            painter.drawText(stage_rect, Qt.AlignmentFlag.AlignCenter, "ТАНЦПОЛ")
+            painter.setPen(QColor(255, 255, 255, 28))
+            painter.drawText(stage_rect, Qt.AlignmentFlag.AlignCenter, "Танцпол")
 
             # Subtle center crosshair inside dancefloor
             cx, cy = w * 0.5, h * 0.5
-            painter.setPen(QPen(QColor(255, 214, 10, 55), 1.2, Qt.PenStyle.DashLine))
+            painter.setPen(QPen(QColor(150, 175, 215, 48), 1.0, Qt.PenStyle.DashLine))
             painter.drawLine(QPointF(cx - 18, cy), QPointF(cx + 18, cy))
             painter.drawLine(QPointF(cx, cy - 18), QPointF(cx, cy + 18))
 
-        # Fixed Aziya Hall perimeter labels: Forward=Right (Молодожены), Back=Left (LED), Left=Top (Выход), Right=Bottom (Лазер)
-        efont = QFont("Sans Serif", 9, QFont.Weight.Bold)
+        # Fixed Aziya Hall perimeter labels + operator booth marker ("Я тут")
+        efont = QFont("Sans Serif", 8, QFont.Weight.DemiBold)
         painter.setFont(efont)
         for text, r, color in (
-            ("▲ ЛЕВО  (ВХОД – ВЫХОД)", QRectF(0, -30, w, 20), "#8e96a8"),
-            ("▼ ПРАВО  (ЛАЗЕР)", QRectF(0, h + 10, w, 20), "#ff6961"),
-            ("◀ НАЗАД\nLED / ФЕРМА", QRectF(-105, h / 2 - 22, 98, 44), "#8e96a8"),
-            ("▶ ВПЕРЁД\nМОЛОДОЖЕНЫ", QRectF(w + 7, h / 2 - 22, 105, 44), "#ffd60a"),
+            ("Вход — Выход", QRectF(0, -28, w, 18), "#868fa2"),
+            ("Лазер (10 м)", QRectF(0, h + 10, w, 18), "#7bb3ee"),
+            ("Леса / Пушки", QRectF(-105, h / 2 - 20, 98, 40), "#868fa2"),
+            ("Я тут (Пульт)", QRectF(-105, h - 22, 98, 22), "#6faef2"),
+            ("Молодожёны", QRectF(w + 7, h / 2 - 20, 105, 40), "#d2b07c"),
         ):
             painter.setPen(QColor(color))
             painter.drawText(r, Qt.AlignmentFlag.AlignCenter, text)
@@ -232,6 +233,15 @@ class StageScene(QGraphicsScene):
             if self.profile_filter and pl.profile_file != self.profile_filter:
                 continue
             fx = self.fixtures_map.get(pl.id)
+            if fx is not None and (
+                fx.blanked
+                or (
+                    fx.shutter is not None
+                    and fx.profile.shutter_closed != fx.profile.shutter_open
+                    and fx.shutter == fx.profile.shutter_closed
+                )
+            ):
+                continue
             dim_ratio = (fx.dimmer / 255.0) if fx is not None else 1.0
             intensity = dim_ratio * self.master_dimmer
             if intensity <= 0.01:

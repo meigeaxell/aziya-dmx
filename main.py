@@ -90,13 +90,48 @@ def run_demo(engine: DMXEngine, seconds: float) -> None:
         print("DMXEngine stopped cleanly.")
 
 
-def run_gui(engine: DMXEngine, venue_file: Path) -> int:
+def run_show_headless(
+    engine: DMXEngine,
+    venue_file: Path,
+    show_file: Path,
+    loop: bool = False,
+) -> int:
+    from models.scene import CuePlayer, ShowBook
+
+    venue = VenueConfig.load(venue_file)
+    profiles_dir = resource_path("config/profiles")
+    book = ShowBook.load(show_file)
+    fx_map = {}
+    for pl in venue.fixtures:
+        fx = pl.create_fixture(profiles_dir, venue.front_edge, venue.width_m, venue.depth_m)
+        engine.add_fixture(fx)
+        fx_map[pl.id] = fx
+    player = CuePlayer()
+    try:
+        while book.cues:
+            for cue in book.cues:
+                t0 = time.monotonic()
+                player.trigger(cue, venue, fx_map, t0)
+                while time.monotonic() - t0 < cue.hold_time:
+                    player.update(venue, fx_map, time.monotonic())
+                    time.sleep(0.025)
+            if not loop:
+                break
+        return 0
+    finally:
+        engine.stop()
+
+
+def run_gui(engine: DMXEngine, venue_file: Path, use_theme: bool = True) -> int:
     from PySide6.QtWidgets import QApplication
     from ui.main_window import MainWindow
 
     venue = VenueConfig.load(venue_file) if venue_file.is_file() else VenueConfig()
     profiles_dir = resource_path("config/profiles")
     app = QApplication(sys.argv)
+    if use_theme:
+        from ui.dmx_theme import apply_theme
+        apply_theme(app)
     win = MainWindow(engine=engine, venue=venue, venue_path=venue_file, profiles_dir=profiles_dir)
     win.show()
     try:
@@ -125,8 +160,18 @@ def main() -> int:
     parser.add_argument("--universe", type=int, default=0)
     parser.add_argument("--venue", default=str(ROOT_DIR / "config/venue.json"), help="Path to venue.json")
     parser.add_argument("--demo", type=float, default=0.0, help="Run headless motion demo for N seconds instead of GUI")
+    parser.add_argument("--play-show", default="", help="Play show.json headlessly via real DMXEngine without GUI")
+    parser.add_argument("--loop", action="store_true", help="Loop headless --play-show indefinitely")
+    parser.add_argument("--ui-demo", action="store_true", help="Launch dark studio theme & widgets preview")
+    parser.add_argument("--theme", action="store_true", default=True, help="Apply dark studio theme (default: enabled)")
+    parser.add_argument("--no-theme", dest="theme", action="store_false", help="Disable dark studio theme")
     args = parser.parse_args()
 
+    if args.ui_demo:
+        from ui.dmx_theme import run_theme_demo
+        return run_theme_demo()
+
+    venue_path = Path(args.venue).resolve()
     driver = create_driver(args.driver, args.artnet_host, args.universe)
     engine = start_engine_with_fallback(
         driver, args.artnet_host, args.universe, try_dashard_fallback=(args.driver == "auto")
@@ -134,7 +179,9 @@ def main() -> int:
     if args.demo > 0:
         run_demo(engine, args.demo)
         return 0
-    return run_gui(engine, Path(args.venue))
+    if args.play_show:
+        return run_show_headless(engine, venue_path, Path(args.play_show).resolve(), loop=args.loop)
+    return run_gui(engine, venue_path, use_theme=args.theme)
 
 
 if __name__ == "__main__":

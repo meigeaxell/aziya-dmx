@@ -49,10 +49,10 @@ class FixtureProfile:
     prism_rot_spin: int = 200
     pan_range_deg: float = 540.0
     tilt_range_deg: float = 270.0
-    max_pan_speed_deg_s: float = 360.0
-    max_tilt_speed_deg_s: float = 270.0
-    max_pan_accel_deg_s2: float = 1200.0
-    max_tilt_accel_deg_s2: float = 1000.0
+    max_pan_speed_deg_s: float = 210.0
+    max_tilt_speed_deg_s: float = 160.0
+    max_pan_accel_deg_s2: float = 900.0
+    max_tilt_accel_deg_s2: float = 750.0
     colors: dict[str, int] = field(default_factory=dict)
     defaults: dict[int, int] = field(default_factory=dict)
     lamp: dict[str, float | int] = field(default_factory=dict)
@@ -101,10 +101,10 @@ class FixtureProfile:
             prism_rot_spin=int(raw.get("prism_rot_spin", 200)),
             pan_range_deg=float(raw.get("pan_range_deg", 540.0)),
             tilt_range_deg=float(raw.get("tilt_range_deg", 270.0)),
-            max_pan_speed_deg_s=float(raw.get("max_pan_speed_deg_s", 360.0)),
-            max_tilt_speed_deg_s=float(raw.get("max_tilt_speed_deg_s", 270.0)),
-            max_pan_accel_deg_s2=float(raw.get("max_pan_accel_deg_s2", 1200.0)),
-            max_tilt_accel_deg_s2=float(raw.get("max_tilt_accel_deg_s2", 1000.0)),
+            max_pan_speed_deg_s=float(raw.get("max_pan_speed_deg_s", 210.0)),
+            max_tilt_speed_deg_s=float(raw.get("max_tilt_speed_deg_s", 160.0)),
+            max_pan_accel_deg_s2=float(raw.get("max_pan_accel_deg_s2", 900.0)),
+            max_tilt_accel_deg_s2=float(raw.get("max_tilt_accel_deg_s2", 750.0)),
             colors={str(k): int(v) for k, v in raw.get("colors", {}).items()},
             defaults=defaults,
             lamp=lamp,
@@ -164,10 +164,9 @@ class Fixture:
     def _drop_extra_roles(self, *roles: str) -> None:
         if not self.extra_channels:
             return
-        for role in roles:
-            ch = self.profile.channels.get(role)
-            if ch is not None:
-                self.extra_channels.pop(ch, None)
+        drop = {self.profile.channels[r] for r in roles if r in self.profile.channels}
+        if drop:
+            self.extra_channels = {k: v for k, v in self.extra_channels.items() if k not in drop}
 
     def set_color_name(self, name: str) -> None:
         self._drop_extra_roles("color", "red", "green", "blue", "white")
@@ -222,7 +221,8 @@ class Fixture:
 
     def clear_raw_override(self) -> None:
         self.raw_wire_mode = False
-        self.extra_channels.clear()
+        if self.extra_channels:
+            self.extra_channels = {}
 
     def trigger_lamp(self, action: str, now: float | None = None) -> bool:
         lamp = self.profile.lamp
@@ -324,9 +324,10 @@ class Fixture:
         for idx, role in enumerate(("red", "green", "blue", "white")):
             put(role, round(_clamp(self.rgbw[idx], 0, 255) * scale))
 
-        if self.extra_channels and not eff_blackout:
+        extra = self.extra_channels
+        if extra and not eff_blackout:
             lamp_ch = int(self.profile.lamp["channel"]) if "channel" in self.profile.lamp else -1
-            for ch_1b, val in self.extra_channels.items():
+            for ch_1b, val in tuple(extra.items()):
                 if 1 <= ch_1b <= self.profile.channel_count and ch_1b != lamp_ch:
                     universe[base + ch_1b - 1] = _clamp(val, 0, 255)
 

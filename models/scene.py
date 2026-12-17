@@ -4,9 +4,10 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from core.floor_calibration import TrajectorySample, plan_floor_trajectory
 from core.path_player import PointUV, evaluate_path_targets
 from models.fixture import U16_MAX, Fixture
-from models.venue import FixturePlacement, VenueConfig
+from models.venue import FixturePlacement, VenueConfig, atomic_write_text
 
 
 def _clamp01(val: float) -> float:
@@ -20,21 +21,93 @@ def _preview_uv_from_raw(
     ru: float,
     rv: float,
 ) -> tuple[float, float]:
-    """Project raw DMX angles to 2D Canvas (u, v) purely for UI visualization (never affects DMX)."""
-    cal = pl.floor_cal if pl.use_inverse_camera else None
+    """Проецирует сырые DMX-углы в (u, v) канваса только для визуализации (не влияет на DMX)."""
+    cal = pl.floor_cal
     if cal is not None:
         xy = cal.project_raw_to_floor(pan_raw, tilt_raw)
-        if xy is None and cal.use_global_frame:
+        if xy is None:
             ray = cal.forward_ray(pan_raw, tilt_raw)
             if ray is not None:
                 xy = (cal.gun_x + ray[0] * 8.0, cal.gun_y + ray[1] * 8.0)
         if xy is not None:
-            w = max(1.0, cal.width_m)
-            l = max(1.0, cal.length_m)
-            if cal.use_global_frame:
-                return (_clamp01(xy[0] / w), _clamp01(xy[1] / l))
-            return (_clamp01(xy[0] / w + 0.5), _clamp01(xy[1] / l + 0.5))
+            return (_clamp01(xy[0] / max(1.0, cal.width_m)), _clamp01(xy[1] / max(1.0, cal.length_m)))
     return (_clamp01(ru), _clamp01(rv))
+
+
+def apply_trajectory_or_ik(
+    pl: FixturePlacement,
+    fx: Fixture,
+    u: float,
+    v: float,
+    venue: VenueConfig,
+    now_t: float,
+    z_m: float = 0.0,
+    dp_plan: list[TrajectorySample] | None = None,
+    dp_frac: float = 0.0,
+) -> None:
+    """Единое применение DP-траектории или точечного 3D IK с физическим гашением на перебросах."""
+    pl.target_u = u
+    pl.target_v = v
+    pl.target_z = z_m
+    if dp_plan and pl.floor_cal is not None and abs(z_m) < 1e-6:
+        smp = dp_plan[min(len(dp_plan) - 1, int((dp_frac % 1.0) * len(dp_plan)))]
+        if smp.blank:
+            fx.hold_blanking(max(0.05, smp.blank_hold_s), now=now_t)
+        else:
+            fx.blanked = False
+        fx.set_aim_u16(smp.pan_raw, smp.tilt_raw)
+        return
+
+    sol, _reason, hold_s = pl.aim_uv_ik(
+        u, v, venue.front_edge, venue.width_m, venue.depth_m, fx.current_pan, fx.current_tilt, z_m=z_m
+    )
+    if sol is None:
+        fx.blanked = True
+    else:
+        if hold_s > 0.0:
+            fx.hold_blanking(hold_s, now=now_t)
+        else:
+            fx.blanked = False
+        fx.set_aim_u16(sol[0], sol[1])
+
+
+def build_dp_plans_for_points(
+    targets: list[FixturePlacement],
+    fixtures_map: dict[str, Fixture],
+    points: list[PointUV],
+    closed: bool,
+    bpm: float,
+    size: float = 1.0,
+    fan: float = 0.0,
+) -> dict[str, list[TrajectorySample]]:
+    """Предрасчёт глобально оптимальных DP-траекторий для всех откалиброванных приборов группы."""
+    if len(points) < 2 or abs(fan) > 1e-6 or not closed:
+        # Для разомкнутого пинг-понга или индивидуального fan_offset используем покадровый IK,
+        # для замкнутых кривых — точный циклический DP без риска переворота лиры.
+        if len(points) < 2 or abs(fan) > 1e-6:
+            return {}
+    cx = sum(p[0] for p in points) / len(points)
+    cy = sum(p[1] for p in points) / len(points)
+    scaled = [(_clamp01(cx + (u - cx) * size), _clamp01(cy + (v - cy) * size)) for u, v in points]
+    cycle_dur = max(0.4, 240.0 / max(5.0, bpm))
+    plans: dict[str, list[TrajectorySample]] = {}
+    for pl in targets:
+        if pl.floor_cal is None:
+            continue
+        fx = fixtures_map.get(pl.id)
+        floor_pts = [pl.floor_cal.uv_to_floor_xy(u, v) for u, v in scaled]
+        plan = plan_floor_trajectory(
+            pl.floor_cal,
+            floor_pts,
+            max_step_m=0.08,
+            closed=closed,
+            start_pan_raw=fx.current_pan if fx is not None else None,
+            start_tilt_raw=fx.current_tilt if fx is not None else None,
+            total_duration_s=cycle_dur,
+        )
+        if plan:
+            plans[pl.id] = plan
+    return plans
 
 
 @dataclass
@@ -53,7 +126,7 @@ class FixtureCueState:
     z_m: float = 0.0
     raw_dmx: bool = False
     extra_channels: dict[int, int] = field(default_factory=dict)
-    motion: list[list[float]] = field(default_factory=list)  # [[u, v, dimmer], ...] or [[u, v, dimmer, z_m], ...]
+    motion: list[list[float]] = field(default_factory=list)
     motion_period: float = 4.0
 
     def to_dict(self) -> dict[str, object]:
@@ -97,11 +170,7 @@ class FixtureCueState:
             return int(v) if v is not None else None  # type: ignore[arg-type]
 
         raw_extra = raw.get("extra_channels")
-        extra = (
-            {int(k): int(v) for k, v in raw_extra.items()}
-            if isinstance(raw_extra, dict)
-            else {}
-        )
+        extra = {int(k): int(v) for k, v in raw_extra.items()} if isinstance(raw_extra, dict) else {}
 
         return cls(
             u=float(raw.get("u", 0.5)),  # type: ignore[arg-type]
@@ -193,11 +262,9 @@ class ShowBook:
     cues: list[SceneCue] = field(default_factory=list)
 
     def save(self, path: str | Path) -> None:
-        out = Path(path)
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(
+        atomic_write_text(
+            path,
             json.dumps({"cues": [c.to_dict() for c in self.cues]}, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
         )
 
     @classmethod
@@ -213,9 +280,10 @@ class CuePlayer:
     def __init__(self) -> None:
         self.active_cue: SceneCue | None = None
         self._start_t = 0.0
-        self._from_state: dict[str, tuple[float, float, int]] = {}
+        self._from_state: dict[str, tuple[float, float, float, int]] = {}
         self._from_raw: dict[str, tuple[float, float]] = {}
         self._only_ids: set[str] | None = None
+        self._chase_dp_plans: dict[str, list[TrajectorySample]] = {}
 
     def trigger(
         self,
@@ -226,7 +294,12 @@ class CuePlayer:
         only_ids: set[str] | None = None,
     ) -> None:
         self._from_state = {
-            pl.id: (pl.target_u, pl.target_v, fixtures_map[pl.id].dimmer if pl.id in fixtures_map else 255)
+            pl.id: (
+                pl.target_u,
+                pl.target_v,
+                pl.target_z,
+                fixtures_map[pl.id].dimmer if pl.id in fixtures_map else 255,
+            )
             for pl in venue.fixtures
         }
         self._from_raw = {}
@@ -245,6 +318,15 @@ class CuePlayer:
         self.active_cue = cue
         self._start_t = now_t
         self._only_ids = set(only_ids) if only_ids else None
+        self._chase_dp_plans = {}
+
+        if cue.kind == "chase" and len(cue.points) >= 2 and cue.closed:
+            targets = venue.fixtures if cue.group == "all" else [pl for pl in venue.fixtures if pl.group == cue.group]
+            if self._only_ids is not None:
+                targets = [pl for pl in targets if pl.id in self._only_ids]
+            self._chase_dp_plans = build_dp_plans_for_points(
+                targets, fixtures_map, cue.points, closed=cue.closed, bpm=cue.bpm, size=cue.size, fan=cue.fan
+            )
 
         for pl in venue.fixtures:
             if self._only_ids is not None and pl.id not in self._only_ids:
@@ -277,6 +359,7 @@ class CuePlayer:
     def stop(self) -> None:
         self.active_cue = None
         self._only_ids = None
+        self._chase_dp_plans = {}
 
     def update(self, venue: VenueConfig, fixtures_map: dict[str, Fixture], now_t: float) -> bool:
         cue = self.active_cue
@@ -285,14 +368,11 @@ class CuePlayer:
         elapsed = max(0.0, now_t - self._start_t)
         alpha = 1.0 if cue.fade_time <= 0.001 else min(1.0, elapsed / cue.fade_time)
 
-        if cue.group == "all":
-            targets = venue.fixtures
-        else:
-            targets = [pl for pl in venue.fixtures if pl.group == cue.group]
+        targets = venue.fixtures if cue.group == "all" else [pl for pl in venue.fixtures if pl.group == cue.group]
         if self._only_ids is not None:
             targets = [pl for pl in targets if pl.id in self._only_ids]
 
-        chase_uvs: dict[str, PointUV] = {}
+        chase_uvs: dict[str, tuple[PointUV, float]] = {}
         if cue.kind == "chase" and cue.points and targets:
             uv_list = evaluate_path_targets(
                 cue.points,
@@ -304,7 +384,12 @@ class CuePlayer:
                 phase_spread=cue.phase_spread,
                 fan=cue.fan,
             )
-            chase_uvs = {pl.id: uv for pl, uv in zip(targets, uv_list)}
+            period = max(0.2, 240.0 / max(5.0, cue.bpm))
+            n_t = max(1, len(targets))
+            chase_uvs = {
+                pl.id: (uv, ((elapsed / period) - (idx_t * cue.phase_spread / n_t)) % 1.0)
+                for idx_t, (pl, uv) in enumerate(zip(targets, uv_list))
+            }
 
         for pl in venue.fixtures:
             if self._only_ids is not None and pl.id not in self._only_ids:
@@ -315,8 +400,14 @@ class CuePlayer:
             st = cue.states.get(pl.id)
             dst_dim = st.dimmer if st is not None else fx.dimmer
             dst_z = st.z_m if st is not None else 0.0
+            dp_plan: list[TrajectorySample] | None = None
+            dp_frac = 0.0
+
             if pl.id in chase_uvs:
-                dst_u, dst_v = chase_uvs[pl.id]
+                (dst_u, dst_v), dp_frac = chase_uvs[pl.id]
+                dst_z = 0.0
+                if alpha >= 1.0:
+                    dp_plan = self._chase_dp_plans.get(pl.id)
             elif st is not None and len(st.motion) >= 2:
                 n = len(st.motion)
                 pos = ((elapsed % st.motion_period) / st.motion_period) * n
@@ -334,9 +425,8 @@ class CuePlayer:
             else:
                 continue
 
-            src_u, src_v, src_dim = self._from_state.get(pl.id, (dst_u, dst_v, dst_dim))
-            dim = round(src_dim + (dst_dim - src_dim) * alpha)
-            fx.dimmer = dim
+            src_u, src_v, src_z, src_dim = self._from_state.get(pl.id, (dst_u, dst_v, dst_z, dst_dim))
+            fx.dimmer = round(src_dim + (dst_dim - src_dim) * alpha)
 
             if st is not None and st.raw_dmx and pl.id not in chase_uvs:
                 src_ru, src_rv = self._from_raw.get(pl.id, (dst_u, dst_v))
@@ -347,24 +437,12 @@ class CuePlayer:
                 fx.blanked = False
                 fx.set_aim_u16(pan_raw, tilt_raw)
                 pl.target_u, pl.target_v = _preview_uv_from_raw(pl, pan_raw, tilt_raw, ru, rv)
+                pl.target_z = 0.0
                 continue
 
             u = src_u + (dst_u - src_u) * alpha
             v = src_v + (dst_v - src_v) * alpha
-            z = dst_z * alpha
-
-            pl.target_u = u
-            pl.target_v = v
-            sol, _reason, hold_s = pl.aim_uv_ik(
-                u, v, venue.front_edge, venue.width_m, venue.depth_m, fx.current_pan, fx.current_tilt, z_m=z
-            )
-            if sol is None:
-                fx.blanked = True
-            else:
-                if hold_s > 0.0:
-                    fx.hold_blanking(hold_s, now=now_t)
-                else:
-                    fx.blanked = False
-                fx.set_aim_u16(sol[0], sol[1])
+            z = src_z + (dst_z - src_z) * alpha
+            apply_trajectory_or_ik(pl, fx, u, v, venue, now_t, z_m=z, dp_plan=dp_plan, dp_frac=dp_frac)
 
         return True

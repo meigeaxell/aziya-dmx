@@ -336,6 +336,70 @@ class VenueAndUITests(unittest.TestCase):
             win.close()
         mock.close()
 
+    def test_3d_operator_canvas_raycast_and_view_toggle(self) -> None:
+        mock = MockDriver()
+        engine = DMXEngine(driver=mock)
+        mock.open()
+        venue = VenueConfig.load(ROOT / "config/venue.json")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            win = MainWindow(
+                engine=engine,
+                venue=venue,
+                venue_path=Path(tmp) / "venue.json",
+                profiles_dir=ROOT / "config/profiles",
+                show_path=ROOT / "config/show.json",
+            )
+            win.resize(1280, 800)
+            win.show()
+            self.app.processEvents()
+
+            # Default view is 3D Hall from operator POV ("Я тут")
+            self.assertEqual(win.canvas_stack.currentIndex(), 0)
+            self.assertTrue(win.view_3d_btn.isChecked())
+            self.assertFalse(win.view_2d_btn.isChecked())
+
+            # Round-trip 3D floor projection <-> screen_to_floor_uv ray-cast
+            c3d = win.canvas_3d
+            eye, right, up, fwd, focal = c3d._camera_basis()
+            for u_exp, v_exp in ((0.5, 0.5), (0.25, 0.7), (0.8, 0.3)):
+                pt_3d = (u_exp * venue.width_m, v_exp * venue.depth_m, 0.0)
+                proj = c3d._project_point(pt_3d, eye, right, up, fwd, focal)
+                self.assertIsNotNone(proj)
+                assert proj is not None
+                uv_hit = c3d.screen_to_floor_uv(proj[0])
+                self.assertIsNotNone(uv_hit)
+                assert uv_hit is not None
+                self.assertAlmostEqual(uv_hit[0], u_exp, places=2)
+                self.assertAlmostEqual(uv_hit[1], v_exp, places=2)
+
+            # Orbit/zoom & reset back to operator POV
+            c3d.zoom_by(1.25)
+            self.assertNotAlmostEqual(c3d._dist_m, c3d.DEFAULT_DIST_M)
+            c3d.reset_operator_view()
+            self.assertAlmostEqual(c3d._dist_m, c3d.DEFAULT_DIST_M)
+
+            # Shutter closed drops 3D visual beam intensity to 0.0
+            fx0 = win.canvas.stage_scene.fixtures_map[venue.fixtures[0].id]
+            self.assertGreater(c3d._effective_intensity(fx0, 1.0), 0.9)
+            win.shutter_toggle_btn.click()
+            self.assertEqual(c3d._effective_intensity(fx0, 1.0), 0.0)
+            win.shutter_toggle_btn.click()
+
+            # Render full 3D frame with active Laser cone + switch to 2D Plan and back
+            win.laser_circle_btn.setChecked(True)
+            pix = c3d.grab()
+            self.assertFalse(pix.isNull())
+
+            win.view_2d_btn.click()
+            self.assertEqual(win.canvas_stack.currentIndex(), 1)
+            self.assertTrue(win.view_2d_btn.isChecked())
+            win.view_3d_btn.click()
+            self.assertEqual(win.canvas_stack.currentIndex(), 0)
+
+            win.close()
+        mock.close()
+
 
 if __name__ == "__main__":
     unittest.main()

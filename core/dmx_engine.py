@@ -4,7 +4,7 @@ import threading
 import time
 
 from core.drivers.base import BaseDMXDriver
-from models.fixture import U16_CENTER, Fixture
+from models.fixture import Fixture
 
 
 class DMXEngine:
@@ -22,10 +22,10 @@ class DMXEngine:
 
         self._fixtures: dict[str, Fixture] = {}
         self._universe = bytearray(512)
-        self._raw_overrides: dict[int, int] = {}
         self._lock = threading.RLock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self._last_tick_t: float | None = None
 
     def add_fixture(self, fixture: Fixture) -> None:
         with self._lock:
@@ -42,20 +42,9 @@ class DMXEngine:
             return items
         return [f for f in items if f.group == group]
 
-    def set_channel(self, channel_1based: int, value: int) -> None:
-        if not 1 <= channel_1based <= 512:
-            raise ValueError(f"DMX channel {channel_1based} outside 1..512")
-        with self._lock:
-            self._raw_overrides[channel_1based - 1] = max(0, min(255, int(value)))
-
     def set_blackout(self, active: bool) -> None:
         with self._lock:
             self.blackout = bool(active)
-
-    def home(self, snap: bool = False) -> None:
-        with self._lock:
-            for fx in self._fixtures.values():
-                fx.set_aim_u16(U16_CENTER, U16_CENTER, snap=snap)
 
     def trigger_lamp(self, action: str, fixture_ids: set[str] | None = None, now: float | None = None) -> int:
         t_now = time.monotonic() if now is None else now
@@ -82,15 +71,29 @@ class DMXEngine:
         with self._lock:
             return bytes(self._universe)
 
+    def _effective_alpha(self, t_now: float) -> float:
+        s = self.smoothing
+        if s >= 1.0:
+            self._last_tick_t = t_now
+            return 1.0
+        if s <= 0.0:
+            self._last_tick_t = t_now
+            return 0.0
+        prev = self._last_tick_t
+        self._last_tick_t = t_now
+        if prev is None or t_now <= prev:
+            return s
+        dt = min(0.25, max(0.002, t_now - prev))
+        return 1.0 - ((1.0 - s) ** (dt * self.fps))
+
     def tick(self, now: float | None = None) -> bytes:
         t_now = time.monotonic() if now is None else now
         with self._lock:
+            alpha = self._effective_alpha(t_now)
             self._universe[:] = b"\x00" * 512
             for fx in self._fixtures.values():
-                fx.step_smoothing(self.smoothing, now=t_now)
+                fx.step_smoothing(alpha, now=t_now)
                 fx.write_dmx(self._universe, master_dimmer=self.master_dimmer, blackout=self.blackout, now=t_now)
-            for idx, val in self._raw_overrides.items():
-                self._universe[idx] = 0 if self.blackout else val
             frame = bytes(self._universe)
             drv = self.driver
         drv.send(frame)
@@ -101,6 +104,7 @@ class DMXEngine:
             return
         self.driver.open()
         self._stop.clear()
+        self._last_tick_t = None
         self._thread = threading.Thread(target=self._run_loop, name="dmx-40hz", daemon=True)
         self._thread.start()
 
@@ -108,7 +112,10 @@ class DMXEngine:
         period = 1.0 / self.fps
         next_t = time.monotonic()
         while not self._stop.is_set():
-            self.tick()
+            try:
+                self.tick()
+            except Exception as exc:
+                print(f"[WARN] DMXEngine tick error: {exc}")
             next_t += period
             sleep_for = next_t - time.monotonic()
             if sleep_for > 0:
