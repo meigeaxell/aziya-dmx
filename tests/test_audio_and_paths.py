@@ -141,8 +141,10 @@ class AudioPanelQtSmokeTests(unittest.TestCase):
         engine.start()
         try:
             win = MainWindow(engine=engine, venue=venue, venue_path=venue_path, profiles_dir=repo / "config" / "profiles")
-            self.assertEqual(win.main_tabs.count(), 3)
+            self.assertEqual(win.main_tabs.count(), 4)
+            self.assertEqual(win.main_tabs.tabText(0), "Сцены")
             self.assertEqual(win.main_tabs.tabText(2), "Аудио")
+            self.assertEqual(win.main_tabs.tabText(3), "Настройки")
             win.main_tabs.setCurrentIndex(2)
             ok = win.audio_panel.set_audio_active(True, force_test=True)
             self.assertTrue(ok)

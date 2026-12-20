@@ -483,7 +483,7 @@ class FloorCalibrationModel:
         uncs = {str(k): float(v) for k, v in raw_uncs.items()} if isinstance(raw_uncs, dict) else {}
         raw_diags = raw.get("point_diagnostics")
         diags = [PointDiagnostic.from_dict(d) for d in raw_diags if isinstance(d, dict)] if isinstance(raw_diags, list) else []
-        gun_h = float(raw.get("gun_h", raw.get("anchor_value", 5.0)))  # type: ignore[arg-type]
+        gun_h = float(raw.get("gun_h", raw.get("anchor_value", 1.7)))  # type: ignore[arg-type]
 
         return cls(
             schema_version=int(raw.get("schema_version", SCHEMA_VERSION)),  # type: ignore[arg-type]
@@ -499,7 +499,7 @@ class FloorCalibrationModel:
             k_tilt=float(raw.get("k_tilt", 1.0)),  # type: ignore[arg-type]
             sign_pan=int(raw.get("sign_pan", 1)),  # type: ignore[arg-type]
             sign_tilt=int(raw.get("sign_tilt", 1)),  # type: ignore[arg-type]
-            mount=str(raw.get("mount", "truss")),
+            mount=str(raw.get("mount", "floor")),
             pan_raw_min=float(raw.get("pan_raw_min", 0.0)),  # type: ignore[arg-type]
             pan_raw_max=float(raw.get("pan_raw_max", RAW_MAX)),  # type: ignore[arg-type]
             tilt_raw_min=float(raw.get("tilt_raw_min", 0.0)),  # type: ignore[arg-type]
@@ -739,9 +739,17 @@ def calibrate_fixture_global(
                 tx_u, ty_u, tz_u = vx / vn, vy / vn, vz / vn
 
                 inv_sig = math.sqrt(max(0.1, m.confidence)) / base_ang_sigma_rad
-                out_r.append(_huber_scale((ux - tx_u) * inv_sig, delta=2.2))
-                out_r.append(_huber_scale((uy - ty_u) * inv_sig, delta=2.2))
-                out_r.append(_huber_scale((uz - tz_u) * inv_sig, delta=2.2))
+                dx_u = (ux - tx_u) * inv_sig
+                dy_u = (uy - ty_u) * inv_sig
+                dz_u = (uz - tz_u) * inv_sig
+                e_norm = math.sqrt(dx_u * dx_u + dy_u * dy_u + dz_u * dz_u)
+                if e_norm > 1e-12:
+                    h_scale = _huber_scale(e_norm, delta=2.2) / e_norm
+                    out_r.append(dx_u * h_scale)
+                    out_r.append(dy_u * h_scale)
+                    out_r.append(dz_u * h_scale)
+                else:
+                    out_r.extend((0.0, 0.0, 0.0))
                 # Мягкий гладкий штраф, если луч пытается уйти выше горизонта (без разрывной ступеньки 400.0)
                 if uz > -1e-4:
                     out_r.append((uz + 1e-4) * 80.0)
@@ -811,13 +819,22 @@ def calibrate_fixture_global(
         eps_ext = eps4 + [1e-4, 1e-4]
         res_ext = make_res_fn(sp_best, st_best, free_scales=True)
         sol_e, cost_e, jtj_e = _damped_lm_general(res_ext, x_ext, lo_ext, hi_ext, eps_ext, max_iter=45)
-        cov_e = _invert_matrix_nxn(jtj_e)
-        if cov_e is not None and all(cov_e[d][d] > 0.0 for d in range(6)):
-            if math.sqrt(cov_e[4][4]) <= 0.08 and math.sqrt(cov_e[5][5]) <= 0.08:
+        # Оцениваем наблюдаемость масштабов по чисто-данному J^T J (без вклада приора 1/0.08^2)
+        prior_prec = 1.0 / (0.08 * 0.08)
+        jtj_data = [row[:] for row in jtj_e]
+        jtj_data[4][4] -= prior_prec
+        jtj_data[5][5] -= prior_prec
+        cov_data = _invert_matrix_nxn(jtj_data)
+        if cov_data is not None and all(cov_data[d][d] > 0.0 for d in range(6)):
+            dof_e = max(1, 2 * n_pts - 6)
+            s2_e = max(0.25, (2.0 * cost_e) / dof_e)
+            if math.sqrt(cov_data[4][4] * s2_e) <= 0.08 and math.sqrt(cov_data[5][5] * s2_e) <= 0.08:
                 xg, yg, p_off, t_off, kp, kt = sol_e[0], sol_e[1], sol_e[2], sol_e[3], sol_e[4], sol_e[5]
                 cost_final, jtj_final = cost_e, jtj_e
             else:
                 obs_notes.append("Масштабы k_pan/k_tilt слабо наблюдаемы на данном наборе точек — оставлены k_pan=k_tilt=1.0.")
+        else:
+            obs_notes.append("Масштабы k_pan/k_tilt слабо наблюдаемы на данном наборе точек — оставлены k_pan=k_tilt=1.0.")
 
     param_names = ["gun_x_m", "gun_y_m", "pan_offset_deg", "tilt_off_deg"]
     if len(jtj_final) >= 6:
@@ -830,9 +847,11 @@ def calibrate_fixture_global(
         s2 = max(0.25, (2.0 * cost_final) / dof)
         for name, i in zip(param_names, range(len(jtj_final))):
             param_uncs[name] = math.sqrt(cov[i][i] * s2)
-        diag_j = [max(1e-12, jtj_final[i][i]) for i in range(len(jtj_final))]
-        diag_c = [max(1e-12, cov[i][i]) for i in range(len(jtj_final))]
-        cond_num = math.sqrt(max(diag_j) * max(diag_c))
+        # Масштабно-инвариантный индекс обусловленности (sqrt(max VIF)), не зависящий от единиц измерения осей
+        cond_num = max(
+            math.sqrt(max(1.0, jtj_final[i][i] * cov[i][i]))
+            for i in range(len(jtj_final))
+        )
     else:
         cond_num = 1e6
         obs_notes.append("Матрица нормальных уравнений плохо обусловлена — геометрия точек близка к вырожденной.")
@@ -1143,11 +1162,16 @@ def plan_floor_trajectory(
         return []
 
     n = len(cand_lists)
-    dt = max(0.01, float(total_duration_s) / max(1, n - 1))
-    max_dp_step = model.max_pan_speed_deg_s * dt
-    max_dt_step = model.max_tilt_speed_deg_s * dt
-    max_dv_pan = model.max_pan_accel_deg_s2 * dt * dt
-    max_dv_tilt = model.max_tilt_accel_deg_s2 * dt * dt
+    base_dt = max(0.01, float(total_duration_s) / max(1, n - 1))
+    seg_dists = [0.0] + [
+        math.hypot(valid_pts[i][0] - valid_pts[i - 1][0], valid_pts[i][1] - valid_pts[i - 1][1])
+        for i in range(1, n)
+    ]
+    total_len = sum(seg_dists)
+    if total_len > 1e-6:
+        dt_steps = [base_dt] + [max(0.005, float(total_duration_s) * (seg_dists[i] / total_len)) for i in range(1, n)]
+    else:
+        dt_steps = [base_dt] * n
 
     def solve_dp_from(init_costs: list[float]) -> tuple[list[float], list[list[int]]]:
         costs_tbl: list[list[float]] = [init_costs]
@@ -1155,6 +1179,9 @@ def plan_floor_trajectory(
         vel_tbl: list[list[tuple[float, float]]] = [[(0.0, 0.0)] * len(cand_lists[0])]
 
         for i in range(1, n):
+            dt_i = dt_steps[i]
+            max_dp_step = model.max_pan_speed_deg_s * dt_i
+            max_dt_step = model.max_tilt_speed_deg_s * dt_i
             prev_cands = cand_lists[i - 1]
             prev_costs = costs_tbl[i - 1]
             prev_vels = vel_tbl[i - 1]
@@ -1179,16 +1206,24 @@ def plan_floor_trajectory(
                     b_pen = 400.0 if physical_reconfig else 0.0
 
                     v_excess = max(0.0, adp - max_dp_step) * 35.0 + max(0.0, adt - max_dt_step) * 35.0
+                    vp_cur = dp_signed / dt_i
+                    vt_cur = dt_signed / dt_i
                     vp_pre, vt_pre = prev_vels[k]
-                    acc_p = abs(dp_signed - vp_pre)
-                    acc_t = abs(dt_signed - vt_pre)
-                    a_pen = 0.4 * (acc_p + acc_t) + max(0.0, acc_p - max_dv_pan) * 15.0 + max(0.0, acc_t - max_dv_tilt) * 15.0
+                    acc_p_deg_s2 = abs(vp_cur - vp_pre) / dt_i
+                    acc_t_deg_s2 = abs(vt_cur - vt_pre) / dt_i
+                    acc_p_step = acc_p_deg_s2 * dt_i * dt_i
+                    acc_t_step = acc_t_deg_s2 * dt_i * dt_i
+                    a_pen = (
+                        0.4 * (acc_p_step + acc_t_step)
+                        + max(0.0, acc_p_deg_s2 - model.max_pan_accel_deg_s2) * (dt_i * dt_i * 15.0)
+                        + max(0.0, acc_t_deg_s2 - model.max_tilt_accel_deg_s2) * (dt_i * dt_i * 15.0)
+                    )
 
                     tot = prev_costs[k] + pan_weight * adp + tilt_weight * adt + b_pen + v_excess + a_pen + lim_pen
                     if tot < best_c:
                         best_c = tot
                         best_k = k
-                        best_v = (dp_signed, dt_signed)
+                        best_v = (vp_cur, vt_cur)
 
                 cur_costs.append(best_c)
                 cur_prev.append(best_k)
@@ -1254,7 +1289,10 @@ def plan_floor_trajectory(
             adp = abs(cand.pan_deg - prev_c.pan_deg)
             adt = abs(cand.tilt_deg - prev_c.tilt_deg)
             physical_reconfig = (cand.branch_id != prev_c.branch_id) or (adp > 90.0) or (adt > 60.0)
-            speed_exceeded = (adp > max_dp_step * 1.25 and adp > 8.0) or (adt > max_dt_step * 1.25 and adt > 8.0)
+            step_dt = dt_steps[i]
+            speed_exceeded = (adp > model.max_pan_speed_deg_s * step_dt * 1.25 and adp > 8.0) or (
+                adt > model.max_tilt_speed_deg_s * step_dt * 1.25 and adt > 8.0
+            )
             if physical_reconfig or speed_exceeded or gap_before[i]:
                 blank = True
                 slew_p = adp / max(10.0, model.max_pan_speed_deg_s)

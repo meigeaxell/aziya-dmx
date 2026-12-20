@@ -41,17 +41,25 @@ def solve_floor_ik(fx_cfg: dict, u: float, v: float, prev_pan: float, prev_tilt:
     if fc is None:
         return cu * 65535.0, cv * 65535.0, False
 
+    if fc.get("gun_h", 0.0) <= 0.0:
+        return prev_pan, prev_tilt, True
     x, y = cu * fc["width_m"], cv * fc["length_m"]
     vx, vy, vz = x - fc["gun_x"], y - fc["gun_y"], z_m - fc["gun_h"]
+    if math.sqrt(vx * vx + vy * vy + vz * vz) < 1e-6:
+        return prev_pan, prev_tilt, True
     p0 = math.degrees(math.atan2(vx, vy))
     t0 = math.degrees(math.atan2(vz, math.hypot(vx, vy)))
     p_den = fc["sign_pan"] * fc["pan_range_deg"] * fc["k_pan"]
     t_den = fc["sign_tilt"] * fc["tilt_range_deg"] * fc["k_tilt"]
+    if abs(p_den) < 1e-9 or abs(t_den) < 1e-9:
+        return prev_pan, prev_tilt, True
     p_off = fc.get("pan_offset_deg", 0.0)
     t_off = fc["tilt_off_deg"]
     p_min, p_max = fc.get("pan_raw_min", 0.0), fc.get("pan_raw_max", 65535.0)
     t_min, t_max = fc.get("tilt_raw_min", 0.0), fc.get("tilt_raw_max", 65535.0)
 
+    prev_p_deg = p_off + (prev_pan / 65535.0) * p_den
+    prev_t_deg = t_off + (prev_tilt / 65535.0) * t_den
     p_lo, p_hi = min(p_off, p_off + p_den) - 1.0, max(p_off, p_off + p_den) + 1.0
     t_lo, t_hi = min(t_off, t_off + t_den) - 1.0, max(t_off, t_off + t_den) + 1.0
 
@@ -59,20 +67,24 @@ def solve_floor_ik(fx_cfg: dict, u: float, v: float, prev_pan: float, prev_tilt:
     best_cost = 1e18
     for pb, tb in ((p0, t0), (p0 + 180.0, -180.0 - t0)):
         for tt in range(math.ceil((t_lo - tb) / 360.0), math.floor((t_hi - tb) / 360.0) + 1):
-            tr = ((tb + 360.0 * tt - t_off) / t_den) * 65535.0
+            t_deg = tb + 360.0 * tt
+            tr = ((t_deg - t_off) / t_den) * 65535.0
             if not (t_min <= tr <= t_max):
                 continue
             for pt in range(math.ceil((p_lo - pb) / 360.0), math.floor((p_hi - pb) / 360.0) + 1):
-                pr = ((pb + 360.0 * pt - p_off) / p_den) * 65535.0
+                p_deg = pb + 360.0 * pt
+                pr = ((p_deg - p_off) / p_den) * 65535.0
                 if not (p_min <= pr <= p_max):
                     continue
-                cost = 1.5 * abs(pr - prev_pan) + abs(tr - prev_tilt)
+                margin = min(pr - p_min, p_max - pr, tr - t_min, t_max - tr)
+                lim_pen = 4.0 * max(0.0, 1.0 - margin / 1500.0)
+                cost = 1.5 * abs(p_deg - prev_p_deg) + abs(t_deg - prev_t_deg) + lim_pen
                 if cost < best_cost:
                     best_cost = cost
-                    best = (pr, tr)
+                    best = (pr, tr, p_deg, t_deg)
     if best is None:
         return prev_pan, prev_tilt, True
-    jump = abs(best[0] - prev_pan) > 12000.0 or abs(best[1] - prev_tilt) > 16000.0
+    jump = abs(best[2] - prev_p_deg) > 95.0 or abs(best[3] - prev_t_deg) > 75.0
     return best[0], best[1], jump
 
 

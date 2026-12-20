@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import sys
 from PySide6.QtCore import Property, QEasingCurve, QPointF, QPropertyAnimation, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QScrollArea,
     QSlider,
     QVBoxLayout,
     QWidget,
@@ -43,6 +44,25 @@ QSS = f"""
 }}
 QMainWindow, QWidget#root, QDialog {{
     background: {BG};
+}}
+QSplitter::handle {{
+    background: {BORDER};
+}}
+QSplitter::handle:horizontal {{
+    width: 3px;
+}}
+QSplitter::handle:vertical {{
+    height: 3px;
+}}
+QSplitter::handle:hover {{
+    background: {ACCENT};
+}}
+QScrollArea {{
+    background: transparent;
+    border: none;
+}}
+QScrollArea > QWidget > QWidget {{
+    background: transparent;
 }}
 QLabel {{
     background: transparent;
@@ -721,6 +741,34 @@ class LabeledSlider(QWidget):
 
     def setValue(self, v: int) -> None:
         self.slider.setValue(v)
+
+
+def wrap_scroll(widget: QWidget) -> QScrollArea:
+    """Оборачивает панель в прозрачный вертикальный QScrollArea для адаптации под любую высоту окна."""
+    area = QScrollArea()
+    area.setWidgetResizable(True)
+    area.setFrameShape(QFrame.Shape.NoFrame)
+    area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    area.setWidget(widget)
+    return area
+
+
+def fit_window_to_screen(
+    win: QWidget,
+    pref_w: int,
+    pref_h: int,
+    max_w_frac: float = 0.94,
+    max_h_frac: float = 0.92,
+) -> None:
+    """Задаёт стартовый размер окна с учётом доступной геометрии экрана (не вылезает за панель задач)."""
+    screen = QGuiApplication.primaryScreen()
+    if screen is not None:
+        avail = screen.availableGeometry()
+        w = min(pref_w, max(640, int(avail.width() * max_w_frac)))
+        h = min(pref_h, max(480, int(avail.height() * max_h_frac)))
+        win.resize(w, h)
+    else:
+        win.resize(pref_w, pref_h)
 
 
 # ---------------------------------------------------------------- демо

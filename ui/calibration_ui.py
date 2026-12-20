@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSlider,
     QSpinBox,
+    QSplitter,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -37,7 +38,7 @@ from core.floor_calibration import (
 )
 from models.fixture import U16_MAX, Fixture
 from models.venue import FixturePlacement
-from ui.dmx_theme import card, set_variant
+from ui.dmx_theme import card, fit_window_to_screen, set_variant, wrap_scroll
 
 # Только 5 базовых точек (Центр + 4 угла) и 9 точек (+ середины сторон) на сетке 3x3
 WIZARD_POINTS_9: tuple[tuple[int, str, str, float, float, int, int], ...] = (
@@ -63,7 +64,7 @@ class FloorPreviewWidget(QWidget):
         self._grid_nx = 10
         self._grid_ny = 15
         self.active_floor_xy: tuple[float, float] | None = None
-        self.setMinimumSize(290, 185)
+        self.setMinimumSize(220, 150)
 
     def set_model(self, model: FloorCalibrationModel | None) -> None:
         self.model = model
@@ -165,6 +166,8 @@ class FloorPreviewWidget(QWidget):
 
 
 def _suggest_fixture_height(placement: FixturePlacement, siblings: Sequence[FixturePlacement]) -> float:
+    if placement.z_m is not None and placement.z_m > 0.1:
+        return placement.z_m
     if placement.floor_cal is not None and placement.floor_cal.gun_h > 0.1:
         return placement.floor_cal.gun_h
     same_prof = [s.floor_cal.gun_h for s in siblings if s.floor_cal and s.profile_file == placement.profile_file]
@@ -228,7 +231,8 @@ class CalibrationDialog(QDialog):
 
         bits_tag = "8-bit" if fixture.profile.is_8bit_xy else "16-bit"
         self.setWindowTitle(f"Калибровка 3D — {placement.name} [{bits_tag}]")
-        self.resize(960, 620)
+        self.setMinimumSize(640, 480)
+        fit_window_to_screen(self, 980, 660)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(12, 12, 12, 12)
@@ -262,8 +266,9 @@ class CalibrationDialog(QDialog):
         top_v.addLayout(anc_h)
         root.addWidget(top_card)
 
-        body = QHBoxLayout()
-        body.setSpacing(10)
+        self.body_splitter = QSplitter(Qt.Orientation.Horizontal, self)
+        self.body_splitter.setChildrenCollapsible(False)
+        self.body_splitter.setHandleWidth(4)
 
         # 2. Левая карточка: наведение 5 / 9 точек
         left_box, left_v = card("Наведение контрольных точек на полу")
@@ -330,7 +335,7 @@ class CalibrationDialog(QDialog):
         rec_row.addWidget(solve_btn, stretch=1)
         left_v.addLayout(rec_row)
         left_v.addStretch(1)
-        body.addWidget(left_box, stretch=5)
+        self.body_splitter.addWidget(wrap_scroll(left_box))
 
         # 3. Правая карточка: карта ошибок и таблица диагностики
         right_box, right_v = card("Диагностика и проверка наведения")
@@ -360,8 +365,10 @@ class CalibrationDialog(QDialog):
             b.clicked.connect(lambda _=False, p=uv: self._aim_check_uv(*p))
             ver_row.addWidget(b)
         right_v.addLayout(ver_row)
-        body.addWidget(right_box, stretch=5)
-        root.addLayout(body, stretch=1)
+        self.body_splitter.addWidget(wrap_scroll(right_box))
+        self.body_splitter.setStretchFactor(0, 5)
+        self.body_splitter.setStretchFactor(1, 5)
+        root.addWidget(self.body_splitter, stretch=1)
 
         bot_row = QHBoxLayout()
         self.rollback_btn = QPushButton("↩ Откат к предыдущей")
@@ -384,6 +391,13 @@ class CalibrationDialog(QDialog):
         self._select_point(0)
         if self._candidate_model is not None:
             self._show_model_result(self._candidate_model)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if hasattr(self, "body_splitter"):
+            want = Qt.Orientation.Vertical if self.width() < 780 else Qt.Orientation.Horizontal
+            if self.body_splitter.orientation() != want:
+                self.body_splitter.setOrientation(want)
 
     @property
     def accepted_model(self) -> FloorCalibrationModel | None:

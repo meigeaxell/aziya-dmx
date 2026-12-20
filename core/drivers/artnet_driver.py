@@ -29,8 +29,12 @@ class ArtNetDriver(BaseDMXDriver):
 
     def open(self) -> None:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        if self.host.endswith(".255") or self.host == "255.255.255.255":
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        try:
+            if self.host.endswith(".255") or self.host == "255.255.255.255":
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        except Exception:
+            sock.close()
+            raise
         self._sock = sock
 
     def send(self, frame: bytes | bytearray) -> None:

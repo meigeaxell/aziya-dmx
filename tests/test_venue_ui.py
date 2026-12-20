@@ -80,7 +80,7 @@ class VenueAndUITests(unittest.TestCase):
             self.assertEqual(mock.last_frame[160 + 8], 0)
 
             # Toggle blackout + strike discharge lamps (18 discharge heads, 1 Laser skipped)
-            win.blackout_btn.setChecked(True)
+            win._on_blackout_toggled(True)
             struck = engine.trigger_lamp("on", now=200.0)
             self.assertEqual(struck, 18)
             engine.tick(now=201.0)
@@ -97,17 +97,19 @@ class VenueAndUITests(unittest.TestCase):
             self.assertEqual(mock.last_frame[235 + 17], 0)
 
             # Stress test: 5000 continuous frames with live path animation
-            win.blackout_btn.setChecked(False)
+            win._on_blackout_toggled(False)
             win._on_path_drawn([(0.1, 0.2), (0.9, 0.2), (0.8, 0.8), (0.2, 0.8)])
             for step in range(5000):
                 engine.tick(now=300.0 + step * 0.025)
             self.assertEqual(len(mock.last_frame), 512)
 
-            self.assertEqual(win.main_tabs.count(), 3)
+            self.assertEqual(win.main_tabs.count(), 4)
+            self.assertEqual(win.main_tabs.tabText(0), "Сцены")
+            self.assertEqual(win.main_tabs.tabText(3), "Настройки")
             self.assertEqual(win.side_tabs.count(), 2)
-            self.assertTrue(win.settings_toolbar.isHidden())
-            # Switch to Scenes tab and test Sunlite INIT, FLASH, toggle Shutter/Gobo/Prism & button hotkeys
-            win.main_tabs.setCurrentIndex(1)
+            self.assertFalse(hasattr(win, "blackout_btn"))
+            # Scenes tab is now index 0 (first & primary)
+            win.main_tabs.setCurrentIndex(0)
             win.flash_btn.setChecked(True)
             self.assertIsNotNone(win.canvas.stage_scene.fixtures_map[win.venue.fixtures[0].id].shutter)
             win._on_sunlite_init()
@@ -133,7 +135,7 @@ class VenueAndUITests(unittest.TestCase):
             win._assign_button_hotkey("shutter", "f")
             self.assertIn("[F]", win.shutter_toggle_btn.text())
             self.assertTrue(win.hotkeys_path.is_file())
-            win.main_tabs.setCurrentIndex(0)
+            win.main_tabs.setCurrentIndex(1)
             # Test floor/truss mount + selection-scoped commands
             win.mount_combo.setCurrentIndex(1)  # floor
             self.assertEqual(win.venue.fixtures[0].mount, "floor")
@@ -208,7 +210,7 @@ class VenueAndUITests(unittest.TestCase):
                 profiles_dir=ROOT / "config/profiles",
                 show_path=ROOT / "config/show.json",
             )
-            win.main_tabs.setCurrentIndex(1)
+            win.main_tabs.setCurrentIndex(0)
 
             # Trigger SL: Центр first (which sets raw_dmx + extra_channels on all 19 fixtures)
             # to prove live pad buttons override active Sunlite scene extra_channels immediately!

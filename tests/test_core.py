@@ -107,9 +107,10 @@ class CoreEngineTests(unittest.TestCase):
         struct.pack_into("<HHIIIHH", pe, 0x84, 0x014C, 0, 0, 0, 0, 224, 0x2102)
         struct.pack_into("<H", pe, 0x98, 0x10B)
 
-        with tempfile.NamedTemporaryFile(suffix=".dll") as tmp:
-            Path(tmp.name).write_bytes(pe)
-            info = inspect_pe(tmp.name)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dll_path = Path(tmpdir) / "fake_dashard.dll"
+            dll_path.write_bytes(pe)
+            info = inspect_pe(dll_path)
         self.assertEqual(info["bits"], 32)
         self.assertEqual(info["arch"], "x86 (32-bit)")
 

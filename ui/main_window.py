@@ -23,8 +23,10 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QSlider,
     QSpinBox,
+    QSplitter,
     QStackedWidget,
     QTabWidget,
     QToolBar,
@@ -53,9 +55,19 @@ from models.scene import (
 from models.venue import COLOR_HEX, FixturePlacement, VenueConfig, atomic_write_text
 from ui.audio_panel import AudioPanel
 from ui.calibration_ui import CalibrationDialog
+from ui.camera_calibration_dialog import CameraAutoCalibrationDialog
 from ui.canvas_3d import Stage3DWidget
 from ui.canvas_widget import StageCanvasWidget
-from ui.dmx_theme import SUCCESS, ColorChip, ToggleSwitch, apply_theme, card, set_variant
+from ui.dmx_theme import (
+    SUCCESS,
+    ColorChip,
+    ToggleSwitch,
+    apply_theme,
+    card,
+    fit_window_to_screen,
+    set_variant,
+    wrap_scroll,
+)
 
 GROUPS = ("all", "selected", "left", "right", "back", "front")
 HEX_TO_COLOR = {v: k for k, v in COLOR_HEX.items()}
@@ -106,7 +118,8 @@ class MainWindow(QMainWindow):
         self._button_hotkeys: dict[str, str] = self._load_button_hotkeys()
 
         self.setWindowTitle(f"Aziya DMX Console — {venue.name}")
-        self.resize(1420, 880)
+        self.setMinimumSize(760, 520)
+        fit_window_to_screen(self, 1420, 880)
 
         self.canvas = StageCanvasWidget(self.venue, self.venue_path.parent, self)
         self.canvas_3d = Stage3DWidget(self.venue, self.canvas.stage_scene, self)
@@ -135,17 +148,10 @@ class MainWindow(QMainWindow):
         return files or ["generic_beam_16ch.json"]
 
     def _build_toolbar(self) -> None:
-        # Minimal live bar (always visible)
+        # Компактная верхняя полоса без глобальных Blackout/Home — только мастер-яркость и индикатор аудио
         tb = QToolBar("Live", self)
         tb.setMovable(False)
         self.addToolBar(tb)
-
-        self.settings_btn = QPushButton("Настройки")
-        self.settings_btn.setCheckable(True)
-        set_variant(self.settings_btn, "ghost")
-        self.settings_btn.setToolTip("Показать или скрыть параметры зала и DMX-выхода")
-        tb.addWidget(self.settings_btn)
-        tb.addSeparator()
 
         m_lbl = QLabel(" Яркость зала:")
         m_lbl.setProperty("dim", True)
@@ -153,7 +159,8 @@ class MainWindow(QMainWindow):
         self.master_slider = QSlider(Qt.Orientation.Horizontal)
         self.master_slider.setRange(0, 100)
         self.master_slider.setValue(100)
-        self.master_slider.setFixedWidth(120)
+        self.master_slider.setMinimumWidth(80)
+        self.master_slider.setMaximumWidth(150)
         self.master_val_lbl = QLabel("100%")
         self.master_val_lbl.setMinimumWidth(40)
         self.master_val_lbl.setProperty("dim", True)
@@ -172,87 +179,7 @@ class MainWindow(QMainWindow):
         self.audio_btn.toggled.connect(self._on_toolbar_audio_toggled)
         tb.addWidget(self.audio_btn)
 
-        home_btn = QPushButton("Центр [H]")
-        set_variant(home_btn, "ghost")
-        home_btn.clicked.connect(self._on_home)
-        tb.addWidget(home_btn)
-
-        self.blackout_btn = QPushButton("Blackout [B]")
-        self.blackout_btn.setCheckable(True)
-        set_variant(self.blackout_btn, "danger")
-        self.blackout_btn.toggled.connect(self._on_blackout_toggled)
-        tb.addWidget(self.blackout_btn)
-
-        # Collapsible Settings toolbar (hidden by default so it never clutters live work)
-        self.addToolBarBreak()
-        stb = QToolBar("Настройки", self)
-        stb.setMovable(False)
-        self.addToolBar(stb)
-        self.settings_toolbar = stb
-
-        stb.addWidget(QLabel(" Зал (м): "))
-        self.width_spin = QDoubleSpinBox()
-        self.width_spin.setRange(2.0, 100.0)
-        self.width_spin.setSingleStep(0.5)
-        self.width_spin.setValue(self.venue.width_m)
-        self.width_spin.valueChanged.connect(self._on_stage_size_changed)
-        stb.addWidget(self.width_spin)
-
-        stb.addWidget(QLabel("×"))
-        self.depth_spin = QDoubleSpinBox()
-        self.depth_spin.setRange(2.0, 100.0)
-        self.depth_spin.setSingleStep(0.5)
-        self.depth_spin.setValue(self.venue.depth_m)
-        self.depth_spin.valueChanged.connect(self._on_stage_size_changed)
-        stb.addWidget(self.depth_spin)
-
-        bg_btn = QPushButton("Фон...")
-        bg_btn.clicked.connect(self._choose_background)
-        stb.addWidget(bg_btn)
-
-        save_btn = QPushButton("Сохранить зал")
-        save_btn.clicked.connect(self._save_venue)
-        stb.addWidget(save_btn)
-
-        load_btn = QPushButton("Открыть зал...")
-        load_btn.clicked.connect(self._load_venue_dialog)
-        stb.addWidget(load_btn)
-
-        cfg_dir_btn = QPushButton("Папка настроек")
-        cfg_dir_btn.setToolTip(f"Открыть папку с venue.json, show.json, hotkeys.json ({self.venue_path.parent})")
-        cfg_dir_btn.clicked.connect(self._open_config_dir)
-        stb.addWidget(cfg_dir_btn)
-        stb.addSeparator()
-
-        stb.addWidget(QLabel(" Выход: "))
-        self.driver_combo = QComboBox()
-        self.driver_combo.addItems(["LsHard", "ArtNet", "DasHard", "Mock"])
-        cur_drv = self.engine.driver.__class__.__name__.replace("Driver", "")
-        if cur_drv in ("LsHard", "ArtNet", "DasHard", "Mock"):
-            self.driver_combo.setCurrentText(cur_drv)
-        self.driver_combo.currentTextChanged.connect(self._on_driver_selected)
-        stb.addWidget(self.driver_combo)
-
-        self.artnet_ip_edit = QLineEdit(getattr(self.engine.driver, "host", "127.0.0.1"))
-        self.artnet_ip_edit.setFixedWidth(105)
-        self.artnet_ip_edit.setToolTip("IP приёмника Art-Net (127.0.0.1 для QLC+ или IP сетевой ноды)")
-        self.artnet_ip_edit.editingFinished.connect(self._on_driver_selected)
-        stb.addWidget(self.artnet_ip_edit)
-
-        stb.setVisible(False)
-        self.settings_btn.toggled.connect(stb.setVisible)
-
     def _bind_shortcuts(self) -> None:
-        b_act = QAction(self)
-        b_act.setShortcut(QKeySequence("B"))
-        b_act.triggered.connect(self.blackout_btn.toggle)
-        self.addAction(b_act)
-
-        h_act = QAction(self)
-        h_act.setShortcut(QKeySequence("H"))
-        h_act.triggered.connect(self._on_home)
-        self.addAction(h_act)
-
         esc_act = QAction(self)
         esc_act.setShortcut(QKeySequence(Qt.Key.Key_Escape))
         esc_act.triggered.connect(lambda: self.canvas.select_fixture_id(None))
@@ -440,7 +367,8 @@ class MainWindow(QMainWindow):
         p_lbl.setProperty("dim", True)
         ct_bar.addWidget(p_lbl)
         self.profile_filter_combo = QComboBox()
-        self.profile_filter_combo.setMinimumWidth(160)
+        self.profile_filter_combo.setMinimumWidth(110)
+        self.profile_filter_combo.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         self.profile_filter_combo.currentIndexChanged.connect(self._on_profile_filter_changed)
         ct_bar.addWidget(self.profile_filter_combo)
         ct_bar.addStretch(1)
@@ -462,22 +390,32 @@ class MainWindow(QMainWindow):
         self.reset_view_btn.setToolTip("Вернуть камеру в точку оператора «Я тут» (или вписать 2D-план)")
         self.reset_view_btn.clicked.connect(self._reset_active_canvas_view)
 
+        self.toggle_side_btn = QPushButton("◧ Панель")
+        self.toggle_side_btn.setCheckable(True)
+        self.toggle_side_btn.setChecked(True)
+        set_variant(self.toggle_side_btn, "ghost")
+        self.toggle_side_btn.setToolTip("Показать / скрыть правую панель управления для полноэкранного канваса")
+        self.toggle_side_btn.toggled.connect(self._toggle_side_panel)
+
         ct_bar.addWidget(zoom_out_btn)
         ct_bar.addWidget(zoom_in_btn)
         ct_bar.addWidget(self.reset_view_btn)
+        ct_bar.addWidget(self.toggle_side_btn)
         canvas_tab_vbox.addLayout(ct_bar)
 
         self.canvas_stack = QStackedWidget(canvas_tab)
         self.canvas_stack.addWidget(self.canvas_3d)  # index 0: 3D Зал
         self.canvas_stack.addWidget(self.canvas)     # index 1: 2D План
 
-        layout = QHBoxLayout()
-        layout.setSpacing(10)
-        layout.addWidget(self.canvas_stack, stretch=1)
-        canvas_tab_vbox.addLayout(layout, stretch=1)
+        self.canvas_splitter = QSplitter(Qt.Orientation.Horizontal, canvas_tab)
+        self.canvas_splitter.setChildrenCollapsible(True)
+        self.canvas_splitter.setHandleWidth(4)
+        self.canvas_splitter.addWidget(self.canvas_stack)
+        canvas_tab_vbox.addWidget(self.canvas_splitter, stretch=1)
 
         self.side_tabs = QTabWidget(canvas_tab)
-        self.side_tabs.setFixedWidth(372)
+        self.side_tabs.setMinimumWidth(250)
+        self.side_tabs.setMaximumWidth(560)
 
         tab_light = QWidget()
         light_tab_layout = QVBoxLayout(tab_light)
@@ -510,6 +448,13 @@ class MainWindow(QMainWindow):
         btn_row.addWidget(del_btn)
         btn_row.addWidget(cal_btn)
         list_vbox.addLayout(btn_row)
+
+        auto_cal_btn = QPushButton("📷 Автокалибровка (камера Android)...")
+        set_variant(auto_cal_btn, "primary")
+        auto_cal_btn.setToolTip("Автопоиск камеры Android, разметка 4 углов пола и массовая калибровка пушек на 5 или 9 точек")
+        auto_cal_btn.clicked.connect(self._open_camera_auto_calibration)
+        list_vbox.addWidget(auto_cal_btn)
+
         fixtures_tab_layout.addWidget(list_box)
 
         cfg_box, cfg_vbox = card("Параметры и ограничения")
@@ -551,11 +496,22 @@ class MainWindow(QMainWindow):
         addr_grp_row.addWidget(self.fx_group_combo)
         form.addRow("DMX / Группа:", addr_grp_row)
 
+        mount_row = QHBoxLayout()
+        mount_row.setSpacing(6)
         self.mount_combo = QComboBox()
         self.mount_combo.addItem("⬆ Верх (леса)", "truss")
         self.mount_combo.addItem("⬇ Пол (земля)", "floor")
-        self.mount_combo.currentIndexChanged.connect(self._apply_inspector)
-        form.addRow("Монтаж:", self.mount_combo)
+        self.mount_combo.currentIndexChanged.connect(self._on_mount_changed)
+        self.height_spin = QDoubleSpinBox()
+        self.height_spin.setRange(0.2, 25.0)
+        self.height_spin.setSingleStep(0.1)
+        self.height_spin.setDecimals(2)
+        self.height_spin.setSuffix(" м")
+        self.height_spin.setToolTip("Высота подвеса / установки пушки (сразу обновляется на 3D-канвасе)")
+        self.height_spin.valueChanged.connect(self._apply_inspector)
+        mount_row.addWidget(self.mount_combo, 1)
+        mount_row.addWidget(self.height_spin, 1)
+        form.addRow("Монтаж / Высота:", mount_row)
 
         inv_row = QHBoxLayout()
         self.inv_pan_cb = ToggleSwitch("Pan инв.")
@@ -738,9 +694,12 @@ class MainWindow(QMainWindow):
         light_tab_layout.addWidget(traj_card)
         light_tab_layout.addStretch(1)
 
-        self.side_tabs.addTab(tab_light, "Свет")
-        self.side_tabs.addTab(tab_fixtures, "Приборы")
-        layout.addWidget(self.side_tabs)
+        self.side_tabs.addTab(wrap_scroll(tab_light), "Свет")
+        self.side_tabs.addTab(wrap_scroll(tab_fixtures), "Приборы")
+        self.canvas_splitter.addWidget(self.side_tabs)
+        self.canvas_splitter.setStretchFactor(0, 3)
+        self.canvas_splitter.setStretchFactor(1, 1)
+        self.canvas_splitter.setSizes([960, 360])
 
         # === MAIN TAB 2: СЦЕНЫ (Живой пульт оператора) ===
         scenes_tab = QWidget()
@@ -754,10 +713,11 @@ class MainWindow(QMainWindow):
         self.sunlite_profile_buttons: list[tuple[str | None, QPushButton]] = []
         sc_root.addLayout(self.sunlite_profile_bar)
 
-        sc_body = QHBoxLayout()
-        sc_body.setSpacing(12)
+        self.scenes_splitter = QSplitter(Qt.Orientation.Horizontal, scenes_tab)
+        self.scenes_splitter.setChildrenCollapsible(False)
+        self.scenes_splitter.setHandleWidth(4)
 
-        # Левая колонка: плитки сцен + управление списком
+        # Левая колонка: только чистые плитки (кнопки) сцен для живой работы
         cue_box, cue_vbox = card("Сцены шоу  (клик — пуск, Ctrl+клик — клавиша)")
 
         self.cue_grid_widget = QWidget()
@@ -765,69 +725,13 @@ class MainWindow(QMainWindow):
         self.cue_grid.setContentsMargins(0, 2, 0, 2)
         self.cue_grid.setSpacing(8)
         cue_vbox.addWidget(self.cue_grid_widget)
-
-        self.cue_list = QListWidget()
-        self.cue_list.setMaximumHeight(115)
-        self.cue_list.itemClicked.connect(self._on_cue_item_clicked)
-        self.cue_list.itemActivated.connect(lambda _: self._trigger_cue_index(self.cue_list.currentRow()))
-        cue_vbox.addWidget(self.cue_list)
-
-        fade_row = QHBoxLayout()
-        fade_row.setSpacing(8)
-        f_lbl = QLabel("Плавность (с):")
-        f_lbl.setProperty("dim", True)
-        fade_row.addWidget(f_lbl)
-        self.fade_spin = QDoubleSpinBox()
-        self.fade_spin.setRange(0.0, 10.0)
-        self.fade_spin.setSingleStep(0.1)
-        self.fade_spin.setValue(0.35)
-        fade_row.addWidget(self.fade_spin)
-        h_lbl = QLabel("Длит. (с):")
-        h_lbl.setProperty("dim", True)
-        fade_row.addWidget(h_lbl)
-        self.hold_spin = QDoubleSpinBox()
-        self.hold_spin.setRange(0.5, 300.0)
-        self.hold_spin.setSingleStep(1.0)
-        self.hold_spin.setValue(6.0)
-        fade_row.addWidget(self.hold_spin)
-        fade_row.addStretch(1)
-        cue_vbox.addLayout(fade_row)
-
-        cue_btns1 = QHBoxLayout()
-        cue_btns1.setSpacing(6)
-        save_static_btn = QPushButton("+ Снимок")
-        save_static_btn.clicked.connect(self._save_static_cue)
-        save_chase_btn = QPushButton("+ Чейз")
-        save_chase_btn.clicked.connect(self._save_chase_cue)
-        play_cue_btn = QPushButton("▶ Пуск")
-        set_variant(play_cue_btn, "action")
-        play_cue_btn.clicked.connect(lambda: self._trigger_cue_index(self.cue_list.currentRow()))
-        hotkey_btn = QPushButton("Клавиша...")
-        hotkey_btn.clicked.connect(lambda: self._assign_cue_hotkey(self.cue_list.currentRow()))
-        cue_btns1.addWidget(save_static_btn)
-        cue_btns1.addWidget(save_chase_btn)
-        cue_btns1.addWidget(play_cue_btn)
-        cue_btns1.addWidget(hotkey_btn)
-        cue_vbox.addLayout(cue_btns1)
-
-        cue_btns2 = QHBoxLayout()
-        cue_btns2.setSpacing(6)
-        del_cue_btn = QPushButton("Удалить")
-        set_variant(del_cue_btn, "danger")
-        del_cue_btn.clicked.connect(self._delete_cue)
-        import_sl_btn = QPushButton("Импорт Sunlite...")
-        import_sl_btn.clicked.connect(self._import_sunlite_dialog)
-        export_btn = QPushButton("Экспорт .py...")
-        export_btn.clicked.connect(self._export_script_dialog)
-        cue_btns2.addWidget(del_cue_btn)
-        cue_btns2.addWidget(import_sl_btn)
-        cue_btns2.addWidget(export_btn)
-        cue_vbox.addLayout(cue_btns2)
         cue_vbox.addStretch(1)
-        sc_body.addWidget(cue_box, stretch=3)
+        self.scenes_splitter.addWidget(wrap_scroll(cue_box))
 
         # Правая колонка: живой пульт эффектов (карточки без визуального шума)
-        pad_col = QVBoxLayout()
+        pad_widget = QWidget()
+        pad_col = QVBoxLayout(pad_widget)
+        pad_col.setContentsMargins(2, 0, 2, 0)
         pad_col.setSpacing(10)
 
         master_card, master_vbox = card("Быстрый пульт  (Ctrl+клик — назначить клавишу)")
@@ -972,19 +876,163 @@ class MainWindow(QMainWindow):
         pad_col.addWidget(lamp_card)
         pad_col.addStretch(1)
 
-        sc_body.addLayout(pad_col, stretch=2)
-        sc_root.addLayout(sc_body, stretch=1)
+        self.scenes_splitter.addWidget(wrap_scroll(pad_widget))
+        self.scenes_splitter.setStretchFactor(0, 3)
+        self.scenes_splitter.setStretchFactor(1, 2)
+        sc_root.addWidget(self.scenes_splitter, stretch=1)
 
         self.audio_panel = AudioPanel(self.audio_reactor, self)
         self.audio_panel.activeChanged.connect(self._on_audio_active_changed)
         self.audio_panel.settingsChanged.connect(self._save_audio_settings)
 
-        self.main_tabs.addTab(canvas_tab, "Канвас")
+        # === MAIN TAB 4: НАСТРОЙКИ (Зал, DMX-выход и управление списком сцен) ===
+        settings_tab = self._build_settings_tab()
+
+        # Вкладка «Сцены» — первая и главная
         self.main_tabs.addTab(scenes_tab, "Сцены")
+        self.main_tabs.addTab(canvas_tab, "Канвас")
         self.main_tabs.addTab(self.audio_panel, "Аудио")
+        self.main_tabs.addTab(settings_tab, "Настройки")
         self.setCentralWidget(self.main_tabs)
         self._refresh_profile_combos()
         self._refresh_fixture_list()
+
+    def _build_settings_tab(self) -> QWidget:
+        content = QWidget()
+        root = QVBoxLayout(content)
+        root.setContentsMargins(14, 12, 14, 14)
+        root.setSpacing(12)
+
+        # Карточка 1: Зал и файлы
+        venue_card, venue_v = card("Зал и конфигурация")
+        size_row = QHBoxLayout()
+        size_row.setSpacing(8)
+        size_row.addWidget(QLabel("Размеры зала (м):"))
+        self.width_spin = QDoubleSpinBox()
+        self.width_spin.setRange(2.0, 100.0)
+        self.width_spin.setSingleStep(0.5)
+        self.width_spin.setValue(self.venue.width_m)
+        self.width_spin.valueChanged.connect(self._on_stage_size_changed)
+        size_row.addWidget(self.width_spin)
+        size_row.addWidget(QLabel("×"))
+        self.depth_spin = QDoubleSpinBox()
+        self.depth_spin.setRange(2.0, 100.0)
+        self.depth_spin.setSingleStep(0.5)
+        self.depth_spin.setValue(self.venue.depth_m)
+        self.depth_spin.valueChanged.connect(self._on_stage_size_changed)
+        size_row.addWidget(self.depth_spin)
+        size_row.addStretch(1)
+        venue_v.addLayout(size_row)
+
+        files_row = QHBoxLayout()
+        files_row.setSpacing(8)
+        bg_btn = QPushButton("Фон зала...")
+        bg_btn.clicked.connect(self._choose_background)
+        save_btn = QPushButton("Сохранить зал")
+        set_variant(save_btn, "primary")
+        save_btn.clicked.connect(self._save_venue)
+        load_btn = QPushButton("Открыть зал...")
+        load_btn.clicked.connect(self._load_venue_dialog)
+        cfg_dir_btn = QPushButton("Папка настроек")
+        cfg_dir_btn.setToolTip(f"Открыть папку с venue.json, show.json, hotkeys.json ({self.venue_path.parent})")
+        cfg_dir_btn.clicked.connect(self._open_config_dir)
+        files_row.addWidget(bg_btn)
+        files_row.addWidget(save_btn)
+        files_row.addWidget(load_btn)
+        files_row.addWidget(cfg_dir_btn)
+        files_row.addStretch(1)
+        venue_v.addLayout(files_row)
+        root.addWidget(venue_card)
+
+        # Карточка 2: DMX-выход
+        dmx_card, dmx_v = card("DMX-выход и интерфейс")
+        drv_row = QHBoxLayout()
+        drv_row.setSpacing(8)
+        drv_row.addWidget(QLabel("Драйвер:"))
+        self.driver_combo = QComboBox()
+        self.driver_combo.addItems(["LsHard", "ArtNet", "DasHard", "Mock"])
+        cur_drv = self.engine.driver.__class__.__name__.replace("Driver", "")
+        if cur_drv in ("LsHard", "ArtNet", "DasHard", "Mock"):
+            self.driver_combo.setCurrentText(cur_drv)
+        self.driver_combo.currentTextChanged.connect(self._on_driver_selected)
+        drv_row.addWidget(self.driver_combo)
+
+        drv_row.addWidget(QLabel("Art-Net IP:"))
+        self.artnet_ip_edit = QLineEdit(getattr(self.engine.driver, "host", "127.0.0.1"))
+        self.artnet_ip_edit.setMaximumWidth(180)
+        self.artnet_ip_edit.setToolTip("IP приёмника Art-Net (127.0.0.1 для QLC+ или IP сетевой ноды)")
+        self.artnet_ip_edit.editingFinished.connect(self._on_driver_selected)
+        drv_row.addWidget(self.artnet_ip_edit)
+        drv_row.addStretch(1)
+        dmx_v.addLayout(drv_row)
+        root.addWidget(dmx_card)
+
+        # Карточка 3: Управление списком сцен (перенесено из вкладки «Сцены»)
+        cues_card, cues_v = card("Управление списком сцен (добавление, импорт, экспорт, удаление)")
+        self.cue_list = QListWidget()
+        self.cue_list.setMinimumHeight(140)
+        self.cue_list.setMaximumHeight(260)
+        self.cue_list.itemClicked.connect(self._on_cue_item_clicked)
+        self.cue_list.itemActivated.connect(lambda _: self._trigger_cue_index(self.cue_list.currentRow()))
+        cues_v.addWidget(self.cue_list)
+
+        fade_row = QHBoxLayout()
+        fade_row.setSpacing(8)
+        f_lbl = QLabel("Плавность (с):")
+        f_lbl.setProperty("dim", True)
+        fade_row.addWidget(f_lbl)
+        self.fade_spin = QDoubleSpinBox()
+        self.fade_spin.setRange(0.0, 10.0)
+        self.fade_spin.setSingleStep(0.1)
+        self.fade_spin.setValue(0.35)
+        fade_row.addWidget(self.fade_spin)
+        h_lbl = QLabel("Длит. (с):")
+        h_lbl.setProperty("dim", True)
+        fade_row.addWidget(h_lbl)
+        self.hold_spin = QDoubleSpinBox()
+        self.hold_spin.setRange(0.5, 300.0)
+        self.hold_spin.setSingleStep(1.0)
+        self.hold_spin.setValue(6.0)
+        fade_row.addWidget(self.hold_spin)
+        fade_row.addStretch(1)
+        cues_v.addLayout(fade_row)
+
+        cue_btns1 = QHBoxLayout()
+        cue_btns1.setSpacing(6)
+        save_static_btn = QPushButton("+ Снимок")
+        save_static_btn.clicked.connect(self._save_static_cue)
+        save_chase_btn = QPushButton("+ Чейз")
+        save_chase_btn.clicked.connect(self._save_chase_cue)
+        play_cue_btn = QPushButton("▶ Пуск")
+        set_variant(play_cue_btn, "action")
+        play_cue_btn.clicked.connect(lambda: self._trigger_cue_index(self.cue_list.currentRow()))
+        hotkey_btn = QPushButton("Клавиша...")
+        hotkey_btn.clicked.connect(lambda: self._assign_cue_hotkey(self.cue_list.currentRow()))
+        cue_btns1.addWidget(save_static_btn)
+        cue_btns1.addWidget(save_chase_btn)
+        cue_btns1.addWidget(play_cue_btn)
+        cue_btns1.addWidget(hotkey_btn)
+        cue_btns1.addStretch(1)
+        cues_v.addLayout(cue_btns1)
+
+        cue_btns2 = QHBoxLayout()
+        cue_btns2.setSpacing(6)
+        del_cue_btn = QPushButton("Удалить")
+        set_variant(del_cue_btn, "danger")
+        del_cue_btn.clicked.connect(self._delete_cue)
+        import_sl_btn = QPushButton("Импорт Sunlite...")
+        import_sl_btn.clicked.connect(self._import_sunlite_dialog)
+        export_btn = QPushButton("Экспорт .py...")
+        export_btn.clicked.connect(self._export_script_dialog)
+        cue_btns2.addWidget(del_cue_btn)
+        cue_btns2.addWidget(import_sl_btn)
+        cue_btns2.addWidget(export_btn)
+        cue_btns2.addStretch(1)
+        cues_v.addLayout(cue_btns2)
+        root.addWidget(cues_card)
+
+        root.addStretch(1)
+        return wrap_scroll(content)
 
     def _u16_spin(self, val: int) -> QSpinBox:
         sp = QSpinBox()
@@ -1159,7 +1207,7 @@ class MainWindow(QMainWindow):
             return [p for p in self.venue.fixtures if p.id in sel]
         pf = self.canvas.stage_scene.profile_filter
         visible = [p for p in self.venue.fixtures if (pf is None or p.profile_file == pf)]
-        on_scenes_tab = hasattr(self, "main_tabs") and self.main_tabs.currentIndex() == 1
+        on_scenes_tab = hasattr(self, "main_tabs") and self.main_tabs.currentIndex() == 0
         if on_scenes_tab:
             return visible
         if self.canvas.setup_mode:
@@ -1332,6 +1380,7 @@ class MainWindow(QMainWindow):
         self.fx_group_combo.setCurrentText(pl.group)
         m_idx = self.mount_combo.findData(pl.mount)
         self.mount_combo.setCurrentIndex(m_idx if m_idx >= 0 else 0)
+        self.height_spin.setValue(pl.effective_height_m())
         self.inv_pan_cb.setChecked(pl.invert_pan)
         self.inv_tilt_cb.setChecked(pl.invert_tilt)
         self.pan_min_spin.setValue(pl.pan_min)
@@ -1342,6 +1391,22 @@ class MainWindow(QMainWindow):
         if fx is not None:
             self.dimmer_slider.setValue(fx.dimmer)
         self._syncing_inspector = False
+
+    def _on_mount_changed(self) -> None:
+        if self._syncing_inspector:
+            return
+        new_mount = str(self.mount_combo.currentData() or "truss")
+        cur_h = self.height_spin.value()
+        # Если высота стоит на дефолте другого типа монтажа — переключим на дефолт нового
+        if new_mount == "floor" and abs(cur_h - 8.5) < 0.05:
+            self._syncing_inspector = True
+            self.height_spin.setValue(1.5)
+            self._syncing_inspector = False
+        elif new_mount == "truss" and abs(cur_h - 1.5) < 0.05:
+            self._syncing_inspector = True
+            self.height_spin.setValue(8.5)
+            self._syncing_inspector = False
+        self._apply_inspector()
 
     def _apply_inspector(self) -> None:
         if self._syncing_inspector:
@@ -1355,6 +1420,11 @@ class MainWindow(QMainWindow):
         pl.start_address = self.addr_spin.value()
         pl.group = self.fx_group_combo.currentText()
         pl.mount = str(self.mount_combo.currentData() or "truss")
+        pl.z_m = round(float(self.height_spin.value()), 3)
+        if pl.floor_cal is not None:
+            pl.floor_cal.gun_h = pl.z_m
+            pl.floor_cal.anchor_value = pl.z_m
+            pl.floor_cal.mount = pl.mount
         pl.invert_pan = self.inv_pan_cb.isChecked()
         pl.invert_tilt = self.inv_tilt_cb.isChecked()
         pl.pan_min = min(self.pan_min_spin.value(), self.pan_max_spin.value())
@@ -1376,6 +1446,8 @@ class MainWindow(QMainWindow):
         self._refresh_fixture_list()
         self.fixture_list.setCurrentRow(row)
         self.canvas.refresh_items()
+        if hasattr(self, "canvas_3d"):
+            self.canvas_3d.update()
 
     def _open_calibration(self) -> None:
         pl = self._current_placement()
@@ -1408,6 +1480,8 @@ class MainWindow(QMainWindow):
             pl.sync_fixture_calibration_flags(fx)
             append_calibration_log(self.venue_path.parent / "calibration.log", pl.name, m)
             self.canvas.refresh_items()
+        if hasattr(self, "canvas_3d"):
+            self.canvas_3d.update()
         self.canvas.stage_scene.calibration_marker = None
         fx.clear_raw_override()
         apply_trajectory_or_ik(pl, fx, pl.target_u, pl.target_v, self.venue, time.monotonic())
@@ -1416,6 +1490,50 @@ class MainWindow(QMainWindow):
         self.canvas_3d.update()
         st = pl.floor_cal.status if pl.floor_cal is not None else "UNRATED"
         self._update_status(f"Калибровка {pl.name} сохранена в {self.venue_path.name} (статус: {st}).")
+
+    def _open_camera_auto_calibration(self) -> None:
+        if not self.venue.fixtures:
+            QMessageBox.information(self, "Автокалибровка", "Сначала добавь хотя бы одну пушку.")
+            return
+        self._stop_motion()
+        dlg = CameraAutoCalibrationDialog(
+            placements=self.venue.fixtures,
+            fixtures_map=self.canvas.stage_scene.fixtures_map,
+            venue_w=self.venue.width_m,
+            venue_d=self.venue.depth_m,
+            parent=self,
+        )
+        if dlg.exec() and dlg.accepted_results:
+            by_id = {pl.id: pl for pl in self.venue.fixtures}
+            applied = 0
+            now = time.monotonic()
+            for res in dlg.accepted_results:
+                if res.model is None:
+                    continue
+                pl = by_id.get(res.fixture_id)
+                fx = self.canvas.stage_scene.fixtures_map.get(res.fixture_id)
+                if pl is None or fx is None:
+                    continue
+                m = res.model
+                pl.apply_floor_calibration(m)
+                pl.x_m = max(0.0, min(self.venue.width_m, round(m.gun_x, 3)))
+                pl.y_m = max(0.0, min(self.venue.depth_m, round(m.gun_y, 3)))
+                pl.sync_fixture_calibration_flags(fx)
+                fx.clear_raw_override()
+                apply_trajectory_or_ik(pl, fx, pl.target_u, pl.target_v, self.venue, now)
+                append_calibration_log(self.venue_path.parent / "calibration.log", pl.name, m)
+                applied += 1
+            self.venue.save(self.venue_path)
+            row = self.fixture_list.currentRow()
+            self._refresh_fixture_list()
+            if 0 <= row < self.fixture_list.count():
+                self.fixture_list.setCurrentRow(row)
+                self._load_inspector(self.venue.fixtures[row])
+            self.canvas.refresh_items()
+            self.canvas.stage_scene.update()
+            if hasattr(self, "canvas_3d"):
+                self.canvas_3d.update()
+            self._update_status(f"Автокалибровка по камере завершена: обновлено пушек {applied}, сохранено в {self.venue_path.name}.")
 
     def _on_list_row_changed(self, row: int) -> None:
         if 0 <= row < len(self.venue.fixtures):
@@ -2292,6 +2410,8 @@ class MainWindow(QMainWindow):
                 except KeyError:
                     pass
         self.canvas.refresh_items()
+        if hasattr(self, "canvas_3d"):
+            self.canvas_3d.update()
         self.canvas_3d.update()
 
     def _on_master_changed(self, pct: int) -> None:
@@ -2364,7 +2484,7 @@ class MainWindow(QMainWindow):
                 drive = min(1.0, 0.55 * frame.bass + 0.45 * frame.beat_pulse)
                 speed_scale = cfg.speed_min + (cfg.speed_max - cfg.speed_min) * drive
 
-        if cfg.react_dimmer and not self.blackout_btn.isChecked():
+        if cfg.react_dimmer and not self.engine.blackout:
             if frame.is_silent:
                 eff = self._user_master_dimmer
             else:
@@ -2428,6 +2548,25 @@ class MainWindow(QMainWindow):
         self.canvas.stage_scene.update()
         self.canvas_3d.update()
         self._update_status("Головы возвращены в центр зала")
+
+    def _toggle_side_panel(self, visible: bool) -> None:
+        self.side_tabs.setVisible(visible)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        w = self.width()
+        if hasattr(self, "scenes_splitter"):
+            want_sc = Qt.Orientation.Vertical if w < 940 else Qt.Orientation.Horizontal
+            if self.scenes_splitter.orientation() != want_sc:
+                self.scenes_splitter.setOrientation(want_sc)
+        if hasattr(self, "canvas_splitter"):
+            want_cv = Qt.Orientation.Vertical if w < 860 else Qt.Orientation.Horizontal
+            if self.canvas_splitter.orientation() != want_cv:
+                self.canvas_splitter.setOrientation(want_cv)
+                if want_cv == Qt.Orientation.Vertical:
+                    self.side_tabs.setMaximumWidth(16777215)
+                else:
+                    self.side_tabs.setMaximumWidth(560)
 
     def _update_status(self, msg: str) -> None:
         drv = self.engine.driver.__class__.__name__

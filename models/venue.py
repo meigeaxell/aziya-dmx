@@ -36,6 +36,7 @@ class FixturePlacement:
     start_address: int
     x_m: float
     y_m: float
+    z_m: float | None = None
     group: str = "left"
     mount: str = "truss"  # "truss" (верх/леса) | "floor" (пол/земля)
     invert_pan: bool = False
@@ -51,10 +52,18 @@ class FixturePlacement:
     floor_cal: FloorCalibrationModel | None = None
     previous_floor_cal: FloorCalibrationModel | None = None
 
+    def effective_height_m(self) -> float:
+        if self.z_m is not None and self.z_m > 0.05:
+            return float(self.z_m)
+        if self.floor_cal is not None and self.floor_cal.gun_h > 0.05:
+            return float(self.floor_cal.gun_h)
+        return 8.5 if self.mount == "truss" else 1.5
+
     def apply_floor_calibration(self, model: FloorCalibrationModel) -> None:
         if self.floor_cal is not None:
             self.previous_floor_cal = self.floor_cal
         self.floor_cal = model
+        self.z_m = float(model.gun_h)
 
     def rollback_floor_calibration(self) -> bool:
         if self.previous_floor_cal is None:
@@ -139,6 +148,7 @@ class FixturePlacement:
             "start_address": self.start_address,
             "x_m": round(self.x_m, 3),
             "y_m": round(self.y_m, 3),
+            "z_m": round(self.z_m, 3) if self.z_m is not None else None,
             "group": self.group,
             "mount": self.mount,
             "invert_pan": self.invert_pan,
@@ -163,6 +173,7 @@ class FixturePlacement:
             start_address=int(raw["start_address"]),
             x_m=float(raw["x_m"]),
             y_m=float(raw["y_m"]),
+            z_m=float(raw["z_m"]) if raw.get("z_m") is not None else None,  # type: ignore[arg-type]
             group=str(raw.get("group", "left")),
             mount=str(raw.get("mount", "truss")),
             invert_pan=bool(raw.get("invert_pan", False)),

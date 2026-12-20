@@ -6,6 +6,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QLinearGradient, QMouseEvent, QPainter, QPen
 from PySide6.QtWidgets import (
     QComboBox,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -35,6 +36,7 @@ from ui.dmx_theme import (
     ToggleSwitch,
     card,
     set_variant,
+    wrap_scroll,
 )
 
 
@@ -50,7 +52,7 @@ class AudioSpectrumWidget(QWidget):
         self.frame = AudioFrame()
         self.active = False
         self._dragging: str | None = None
-        self.setMinimumHeight(230)
+        self.setMinimumHeight(140)
         self.setMouseTracking(True)
 
     def set_frame(self, frame: AudioFrame, active: bool) -> None:
@@ -272,9 +274,12 @@ class AudioPanel(QWidget):
         vis_lay.addWidget(self.spectrum)
         root.addWidget(vis_card, stretch=2)
 
-        # Bottom row: 3 clean studio cards side by side
-        cols = QHBoxLayout()
-        cols.setSpacing(10)
+        # Bottom row: 3 studio cards in a responsive scrollable grid (3 / 2 / 1 columns)
+        self._cards_host = QWidget()
+        self._cards_grid = QGridLayout(self._cards_host)
+        self._cards_grid.setContentsMargins(0, 0, 2, 0)
+        self._cards_grid.setSpacing(10)
+        self._cards_cols = 0
 
         # --- Card 1: Source ---
         src_card, src_lay = card("Источник звука")
@@ -304,7 +309,7 @@ class AudioPanel(QWidget):
         self.status_lbl.setProperty("dim", True)
         src_lay.addWidget(self.status_lbl)
         src_lay.addStretch(1)
-        cols.addWidget(src_card, stretch=1)
+        self._src_card = src_card
 
         # --- Card 2: Thresholds & Frequency ---
         thr_card, thr_lay = card("Пороги и частоты")
@@ -318,7 +323,7 @@ class AudioPanel(QWidget):
         self.bass_hz_slider = self._add_slider_row(thr_lay, "Верх бочки", 80, 260, 150, " Гц")
         self.cooldown_slider = self._add_slider_row(thr_lay, "Пауза ударов", 100, 500, 210, " мс")
         thr_lay.addStretch(1)
-        cols.addWidget(thr_card, stretch=1)
+        self._thr_card = thr_card
 
         # --- Card 3: Light reactions ---
         react_card, react_lay = card("Реакция света")
@@ -360,9 +365,35 @@ class AudioPanel(QWidget):
         react_lay.addLayout(scene_row)
 
         react_lay.addStretch(1)
-        cols.addWidget(react_card, stretch=1)
+        self._react_card = react_card
+        self._cards = (self._src_card, self._thr_card, self._react_card)
+        self._relayout_cards(3)
 
-        root.addLayout(cols, stretch=3)
+        root.addWidget(wrap_scroll(self._cards_host), stretch=3)
+
+    def _relayout_cards(self, n_cols: int) -> None:
+        if n_cols == self._cards_cols:
+            return
+        self._cards_cols = n_cols
+        for c in self._cards:
+            self._cards_grid.removeWidget(c)
+        for col in range(3):
+            self._cards_grid.setColumnStretch(col, 1 if col < n_cols else 0)
+        for idx, c in enumerate(self._cards):
+            self._cards_grid.addWidget(c, idx // n_cols, idx % n_cols)
+
+    def _update_responsive_cols(self) -> None:
+        w = self.width()
+        n_cols = 3 if w >= 960 else 2 if w >= 620 else 1
+        self._relayout_cards(n_cols)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._update_responsive_cols()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._update_responsive_cols()
 
     def _add_slider_row(
         self,

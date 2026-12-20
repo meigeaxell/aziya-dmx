@@ -87,7 +87,7 @@ class Stage3DWidget(QWidget):
         self._stroke: list[PointUV] = []
         self._projected_fixtures: list[tuple[str, QPointF, float]] = []
 
-        self.setMinimumSize(480, 320)
+        self.setMinimumSize(260, 200)
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
 
@@ -128,7 +128,9 @@ class Stage3DWidget(QWidget):
                 x1 = max(x1, fc.gun_x + 0.8)
                 y0 = min(y0, fc.gun_y - 0.8)
                 y1 = max(y1, fc.gun_y + 0.8)
-                z1 = max(z1, fc.gun_h + 0.6)
+                z1 = max(z1, pl.effective_height_m() + 0.6)
+            else:
+                z1 = max(z1, pl.effective_height_m() + 0.6)
         return (x0, x1, y0, y1, z1)
 
     def _camera_target(self) -> Vec3:
@@ -251,13 +253,13 @@ class Stage3DWidget(QWidget):
         w = self.venue.width_m
         d = self.venue.depth_m
         if pl.id == "rgbw_1":
-            pos: Vec3 = (pl.x_m, d + 1.0, 10.0)
+            pos: Vec3 = (pl.x_m, d + 1.0, pl.z_m if pl.z_m is not None else 10.0)
             aim: Vec3 = (w * 0.5, d * 0.5, 0.0)
             return (pos, _v_norm(_v_sub(aim, pos)))
 
         if pl.floor_cal is not None:
             fc = pl.floor_cal
-            pos = (fc.gun_x, fc.gun_y, max(0.3, fc.gun_h))
+            pos = (fc.gun_x, fc.gun_y, max(0.3, pl.effective_height_m()))
             if fx is not None:
                 ray = fc.forward_ray(fx.current_pan, fx.current_tilt)
                 if ray is not None:
@@ -269,7 +271,7 @@ class Stage3DWidget(QWidget):
                 gx = w + 1.8
             else:
                 gx = pl.x_m
-            gz = 8.5 if pl.mount == "truss" else 1.5
+            gz = max(0.3, pl.effective_height_m())
             pos = (gx, pl.y_m, gz)
             if fx is not None and fx.raw_wire_mode:
                 pn = (fx.current_pan / U16_MAX) - 0.5
