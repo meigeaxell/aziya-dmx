@@ -38,7 +38,22 @@ from core.floor_calibration import (
 )
 from models.fixture import U16_MAX, Fixture
 from models.venue import FixturePlacement
-from ui.dmx_theme import card, fit_window_to_screen, set_variant, wrap_scroll
+from ui.dmx_theme import (
+    ACCENT,
+    BG,
+    CARD,
+    DANGER,
+    SUCCESS,
+    TEXT,
+    TEXT_DIM,
+    WARN,
+    apply_pointer_cursors,
+    card,
+    fit_window_to_screen,
+    set_variant,
+    svg_icon,
+    wrap_scroll,
+)
 
 # Только 5 базовых точек (Центр + 4 угла) и 9 точек (+ середины сторон) на сетке 3x3
 WIZARD_POINTS_9: tuple[tuple[int, str, str, float, float, int, int], ...] = (
@@ -80,11 +95,11 @@ class FloorPreviewWidget(QWidget):
     def paintEvent(self, event) -> None:  # type: ignore[override]
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.fillRect(self.rect(), QColor("#141821"))
+        painter.fillRect(self.rect(), QColor(BG))
 
         m = self.model
         if m is None:
-            painter.setPen(QColor("#868fa2"))
+            painter.setPen(QColor(TEXT_DIM))
             painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "Зафиксируй точки и нажми «Рассчитать»")
             return
 
@@ -128,12 +143,15 @@ class FloorPreviewWidget(QWidget):
                 painter.drawRect(QRectF(to_px(x_lo, y_lo), to_px(x_hi, y_hi)))
 
         floor_rect = QRectF(to_px(fx0, fy0), to_px(fx1, fy1))
-        painter.setPen(QPen(QColor("#479ffa"), 1.6))
+        painter.setPen(QPen(QColor(ACCENT), 1.6))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRect(floor_rect)
 
-        painter.setFont(QFont("Sans Serif", 8, QFont.Weight.DemiBold))
-        painter.setPen(QColor("#dcdfe8"))
+        f = QFont(self.font())
+        f.setPointSize(8)
+        f.setWeight(QFont.Weight.DemiBold)
+        painter.setFont(f)
+        painter.setPen(QColor(TEXT))
         painter.drawText(
             floor_rect,
             Qt.AlignmentFlag.AlignCenter,
@@ -143,25 +161,25 @@ class FloorPreviewWidget(QWidget):
         for i, d in enumerate(m.point_diagnostics):
             ep = to_px(d.expected_x, d.expected_y)
             pp = to_px(d.predicted_x, d.predicted_y)
-            painter.setPen(QPen(QColor("#868fa2"), 1.0))
+            painter.setPen(QPen(QColor(TEXT_DIM), 1.0))
             painter.drawLine(ep, pp)
-            col = "#e2525e" if i == m.worst_point_idx else ("#e59a38" if d.status != "GOOD" else "#2fb675")
+            col = DANGER if i == m.worst_point_idx else (WARN if d.status != "GOOD" else SUCCESS)
             painter.setPen(QPen(QColor(col), 1.8 if i == m.worst_point_idx else 1.2))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             r_dot = 6.0 if i == m.worst_point_idx else 3.5
             painter.drawEllipse(ep, r_dot, r_dot)
 
         gp = to_px(m.gun_x, m.gun_y)
-        painter.setPen(QPen(QColor("#e59a38"), 1.8))
-        painter.setBrush(QBrush(QColor("#1b1f28")))
+        painter.setPen(QPen(QColor(WARN), 1.8))
+        painter.setBrush(QBrush(QColor(CARD)))
         painter.drawEllipse(gp, 5.5, 5.5)
         painter.drawText(QPointF(gp.x() + 8, gp.y() + 4), f"Пушка (h={m.gun_h:.2f} м)")
 
         if self.active_floor_xy is not None:
             bp = to_px(*self.active_floor_xy)
-            painter.setPen(QPen(QColor("#2fb675"), 1.5, Qt.PenStyle.DashLine))
+            painter.setPen(QPen(QColor(SUCCESS), 1.5, Qt.PenStyle.DashLine))
             painter.drawLine(gp, bp)
-            painter.setBrush(QBrush(QColor("#2fb675")))
+            painter.setBrush(QBrush(QColor(SUCCESS)))
             painter.drawEllipse(bp, 4.5, 4.5)
 
 
@@ -356,7 +374,8 @@ class CalibrationDialog(QDialog):
 
         ver_row = QHBoxLayout()
         ver_row.setSpacing(6)
-        self.walk_btn = QPushButton("▶ Обход периметра")
+        self.walk_btn = QPushButton("Обход периметра")
+        self.walk_btn.setIcon(svg_icon("play", TEXT, 13))
         self.walk_btn.setCheckable(True)
         self.walk_btn.toggled.connect(self._toggle_perimeter_walk)
         ver_row.addWidget(self.walk_btn)
@@ -371,7 +390,8 @@ class CalibrationDialog(QDialog):
         root.addWidget(self.body_splitter, stretch=1)
 
         bot_row = QHBoxLayout()
-        self.rollback_btn = QPushButton("↩ Откат к предыдущей")
+        self.rollback_btn = QPushButton("Откат к предыдущей")
+        self.rollback_btn.setIcon(svg_icon("undo", TEXT_DIM, 14))
         self.rollback_btn.setEnabled(placement.previous_floor_cal is not None)
         self.rollback_btn.clicked.connect(self._on_rollback)
         accept_btn = QPushButton("Принять калибровку")
@@ -391,6 +411,7 @@ class CalibrationDialog(QDialog):
         self._select_point(0)
         if self._candidate_model is not None:
             self._show_model_result(self._candidate_model)
+        apply_pointer_cursors(self)
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)

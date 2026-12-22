@@ -458,3 +458,35 @@ class StageCanvasWidget(QGraphicsView):
     def wheelEvent(self, event: QWheelEvent) -> None:
         factor = 1.2 if event.angleDelta().y() > 0 else 1.0 / 1.2
         self.zoom_by(factor)
+
+
+class MiniStage2DWidget(QGraphicsView):
+    """Компактное живое 2D-превью зала для вкладки «Сцены» (разделяет StageScene без дублирования)."""
+
+    def __init__(self, venue: VenueConfig, stage_scene: StageScene, parent: QWidget | None = None) -> None:
+        super().__init__(stage_scene, parent)
+        self.venue = venue
+        self.stage_scene = stage_scene
+        self.setInteractive(False)
+        self.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self.setViewportUpdateMode(QGraphicsView.ViewportUpdateMode.FullViewportUpdate)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setFrameShape(QGraphicsView.Shape.NoFrame)
+        self.setMinimumSize(200, 140)
+        self.setBackgroundBrush(QBrush(QColor("#0f1219")))
+
+    def fit_stage(self) -> None:
+        if not isValid(self) or not isValid(self.stage_scene):
+            return
+        w = self.venue.width_m * PX_PER_M
+        h = self.venue.depth_m * PX_PER_M
+        self.fitInView(QRectF(-112, -36, w + 228, h + 72), Qt.AspectRatioMode.KeepAspectRatio)
+
+    def showEvent(self, event) -> None:  # type: ignore[override]
+        super().showEvent(event)
+        QTimer.singleShot(0, self.fit_stage)
+
+    def resizeEvent(self, event) -> None:  # type: ignore[override]
+        super().resizeEvent(event)
+        self.fit_stage()

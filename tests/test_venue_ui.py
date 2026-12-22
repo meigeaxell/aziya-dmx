@@ -402,6 +402,69 @@ class VenueAndUITests(unittest.TestCase):
             win.close()
         mock.close()
 
+    def test_ui_ux_audit_fixes_audio_flash_shortcuts_filter_and_target_badge(self) -> None:
+        mock = MockDriver()
+        engine = DMXEngine(driver=mock)
+        mock.open()
+        venue = VenueConfig.load(ROOT / "config/venue.json")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            win = MainWindow(
+                engine=engine,
+                venue=venue,
+                venue_path=Path(tmp) / "venue.json",
+                profiles_dir=ROOT / "config/profiles",
+                show_path=ROOT / "config/show.json",
+            )
+            win.resize(1360, 840)
+            win.show()
+            self.app.processEvents()
+
+            # No global Blackout / Home buttons
+            self.assertFalse(hasattr(win, "blackout_btn"))
+
+            # 1. Audio react_flash must not crash with AttributeError (sc_flash_btn bug fix)
+            win.audio_reactor.settings.react_flash = True
+            win.audio_panel.set_audio_active(True, force_test=True)
+            win._audio_flash_active = True
+            win._release_audio_flash()
+            win._process_audio_frame(100.0)
+            win.audio_panel.set_audio_active(False)
+
+            # 2. Target badge tracks scope and resets cleanly
+            self.assertIn("Все", win.target_pill_btn.text())
+            win.canvas.select_fixture_id(win.venue.fixtures[0].id)
+            win._on_canvas_selection([win.venue.fixtures[0].id])
+            self.assertIn("Выбрано", win.target_pill_btn.text())
+            win.target_pill_btn.click()
+            self.assertIn("Все", win.target_pill_btn.text())
+
+            # 3. Single-key shortcuts disable while focus is in a text input
+            self.assertGreater(len(win._cue_shortcut_actions), 0)
+            win._on_focus_changed(None, win.cue_search_edit)
+            self.assertTrue(all(not a.isEnabled() for a in win._cue_shortcut_actions))
+            win._on_focus_changed(win.cue_search_edit, win.init_btn)
+            self.assertTrue(all(a.isEnabled() for a in win._cue_shortcut_actions))
+
+            # 4. All cues (>21) render without silent truncation & search filters properly
+            while len(win.show_book.cues) < 25:
+                win._save_static_cue(f"Extra Scene {len(win.show_book.cues) + 1}")
+            win._refresh_cue_list()
+            self.assertEqual(win.cue_grid.count(), len(win.show_book.cues))
+            win.cue_search_edit.setText("Extra Scene 25")
+            self.assertEqual(win.cue_grid.count(), 1)
+            win.cue_search_edit.clear()
+
+            # 5. All 4 tabs render cleanly without exceptions
+            for idx in range(win.main_tabs.count()):
+                win.main_tabs.setCurrentIndex(idx)
+                self.app.processEvents()
+                pix = win.grab()
+                self.assertFalse(pix.isNull())
+
+            win.close()
+        mock.close()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,14 +7,17 @@ dmx_theme.py — спокойная студийная тёмная тема и 
 from __future__ import annotations
 
 import sys
-from PySide6.QtCore import Property, QEasingCurve, QPointF, QPropertyAnimation, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QFont, QGuiApplication, QLinearGradient, QPainter, QPen
+from PySide6.QtCore import Property, QByteArray, QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QIcon, QLinearGradient, QPainter, QPen, QPixmap
+from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLayout,
+    QLayoutItem,
     QPushButton,
     QScrollArea,
     QSlider,
@@ -23,22 +26,101 @@ from PySide6.QtWidgets import (
 )
 
 # ---------------------------------------------------------------- студийная палитра (без кислотности)
-BG       = "#111318"
-PANEL    = "#161920"
-CARD     = "#1b1f28"
-CARD_HI  = "#232834"
-BORDER   = "#2a303e"
-TEXT     = "#dcdfe8"
-TEXT_DIM = "#868fa2"
-ACCENT   = "#479ffa"
-ACCENT_2 = "#7b66ee"
-SUCCESS  = "#2fb675"
-DANGER   = "#e2525e"
-WARN     = "#e59a38"
+BG           = "#111318"
+PANEL        = "#161920"
+CARD         = "#1b1f28"
+CARD_HI      = "#232834"
+BORDER       = "#313849"
+TEXT         = "#dcdfe8"
+TEXT_DIM     = "#8d96aa"
+ACCENT       = "#479ffa"
+ACCENT_2     = "#7b66ee"
+SUCCESS      = "#2fb675"
+DANGER       = "#e2525e"
+DANGER_SOLID = "#c93b47"  # WCAG AA (>=5.1:1) для белого текста на активной danger-кнопке
+WARN         = "#e59a38"
+
+UI_FONT_FAMILY   = '"Inter", "Noto Sans", "Segoe UI", sans-serif'
+MONO_FONT_FAMILY = '"Cascadia Mono", "Consolas", "Fira Code", monospace'
+
+_ICON_CACHE: dict[tuple[str, str, int], QIcon] = {}
+
+# Lucide-style stroke paths (24x24 viewBox)
+_SVG_ICONS: dict[str, str] = {
+    "camera": (
+        '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>'
+        '<circle cx="12" cy="13" r="3"/>'
+    ),
+    "search": '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+    "play": '<polygon points="6 4 20 12 6 20 6 4"/>',
+    "stop": '<rect x="5" y="5" width="14" height="14" rx="2"/>',
+    "refresh": (
+        '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>'
+        '<path d="M21 3v5h-5"/>'
+        '<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>'
+        '<path d="M8 16H3v5"/>'
+    ),
+    "edit": '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+    "plus": '<path d="M12 5v14"/><path d="M5 12h14"/>',
+    "minus": '<path d="M5 12h14"/>',
+    "panel": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/>',
+    "audio": (
+        '<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/>'
+        '<path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>'
+    ),
+    "target": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3"/><path d="M12 18v3"/><path d="M3 12h3"/><path d="M18 12h3"/>',
+    "undo": '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    "arrow-up": '<path d="m18 15-6-6-6 6"/>',
+    "arrow-down": '<path d="m6 9 6 6 6-6"/>',
+    "sliders": (
+        '<line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/>'
+        '<line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/>'
+        '<line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/>'
+        '<line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/>'
+        '<line x1="18" x2="22" y1="16" y2="16"/>'
+    ),
+    "bolt": '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+}
+
+
+def svg_icon(name: str, color: str = TEXT, size: int = 15) -> QIcon:
+    """Рендерит встроенную векторную SVG-иконку (без внешних файлов и эмодзи)."""
+    key = (name, color, size)
+    cached = _ICON_CACHE.get(key)
+    if cached is not None:
+        return cached
+    body = _SVG_ICONS.get(name)
+    if not body:
+        return QIcon()
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
+        f'viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="2" '
+        f'stroke-linecap="round" stroke-linejoin="round">{body}</svg>'
+    )
+    renderer = QSvgRenderer(QByteArray(svg.encode("utf-8")))
+    dpr = 2
+    pm = QPixmap(size * dpr, size * dpr)
+    pm.fill(Qt.GlobalColor.transparent)
+    pm.setDevicePixelRatio(float(dpr))
+    painter = QPainter(pm)
+    renderer.render(painter, QRectF(0.0, 0.0, float(size), float(size)))
+    painter.end()
+    ico = QIcon(pm)
+    _ICON_CACHE[key] = ico
+    return ico
+
+
+def mono_font(point_size: int = 10, bold: bool = False) -> QFont:
+    f = QFont("Cascadia Mono")
+    f.setStyleHint(QFont.StyleHint.Monospace)
+    f.setPointSize(point_size)
+    f.setBold(bold)
+    return f
+
 
 QSS = f"""
 * {{
-    font-family: "Inter", "Noto Sans", "Segoe UI", sans-serif;
+    font-family: {UI_FONT_FAMILY};
     font-size: 12.5px;
     color: {TEXT};
 }}
@@ -70,6 +152,57 @@ QLabel {{
 QLabel[dim="true"] {{
     color: {TEXT_DIM};
 }}
+*[mono="true"] {{
+    font-family: {MONO_FONT_FAMILY};
+}}
+QLabel#cardHint {{
+    color: {TEXT_DIM};
+    font-size: 11px;
+    font-weight: 400;
+}}
+QLabel#statusPill {{
+    background: {CARD};
+    border: 1px solid {BORDER};
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-family: {MONO_FONT_FAMILY};
+    font-size: 11px;
+    color: {TEXT};
+}}
+QLabel#statusPill[tone="accent"] {{
+    background: rgba(71, 159, 250, 0.14);
+    border-color: rgba(71, 159, 250, 0.45);
+    color: #a8d4ff;
+}}
+QLabel#statusPill[tone="success"] {{
+    background: rgba(47, 182, 117, 0.14);
+    border-color: rgba(47, 182, 117, 0.45);
+    color: #82e9b8;
+}}
+QLabel#statusPill[tone="warn"] {{
+    background: rgba(229, 154, 56, 0.16);
+    border-color: rgba(229, 154, 56, 0.50);
+    color: #ffd089;
+}}
+QPushButton#targetPill {{
+    background: rgba(71, 159, 250, 0.12);
+    border: 1px solid rgba(71, 159, 250, 0.38);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-family: {MONO_FONT_FAMILY};
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #a8d4ff;
+}}
+QPushButton#targetPill:hover {{
+    background: rgba(71, 159, 250, 0.22);
+    border-color: {ACCENT};
+}}
+QPushButton#targetPill[scoped="true"] {{
+    background: rgba(229, 154, 56, 0.18);
+    border-color: rgba(229, 154, 56, 0.55);
+    color: #ffd089;
+}}
 
 /* ---------- тулбары ---------- */
 QToolBar {{
@@ -77,7 +210,7 @@ QToolBar {{
     border: none;
     border-bottom: 1px solid {BORDER};
     spacing: 8px;
-    padding: 5px 10px;
+    padding: 6px 12px;
 }}
 QToolBar::separator {{
     background: {BORDER};
@@ -94,17 +227,24 @@ QTabWidget::pane {{
 QTabBar::tab {{
     background: transparent;
     color: {TEXT_DIM};
-    padding: 7px 16px;
+    padding: 8px 18px;
     margin-right: 4px;
-    border: none;
+    border: 1px solid transparent;
     border-bottom: 2px solid transparent;
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
     font-weight: 600;
 }}
 QTabBar::tab:hover {{
     color: {TEXT};
+    background: rgba(255, 255, 255, 0.03);
 }}
 QTabBar::tab:selected {{
     color: {TEXT};
+    border-bottom: 2px solid {ACCENT};
+}}
+QTabBar::tab:focus {{
+    border: 1px solid {ACCENT};
     border-bottom: 2px solid {ACCENT};
 }}
 
@@ -115,8 +255,8 @@ QFrame#card {{
     border-radius: 10px;
 }}
 QLabel#cardTitle {{
-    color: {TEXT_DIM};
-    font-size: 11.5px;
+    color: {TEXT};
+    font-size: 12px;
     font-weight: 600;
 }}
 QGroupBox {{
@@ -145,19 +285,23 @@ QPushButton {{
     color: {TEXT};
 }}
 QPushButton:hover {{
-    background: #2a3040;
-    border-color: #384157;
+    background: #2b3142;
+    border-color: #414b63;
+}}
+QPushButton:focus {{
+    border: 2px solid {ACCENT};
+    padding: 5px 11px;
 }}
 QPushButton:pressed {{
     background: #181c25;
 }}
 QPushButton:disabled {{
-    color: #525a6b;
+    color: #6c758a;
     background: {PANEL};
-    border-color: #202531;
+    border-color: #242a38;
 }}
 QPushButton:checked {{
-    background: rgba(71, 159, 250, 0.20);
+    background: rgba(71, 159, 250, 0.22);
     border-color: {ACCENT};
     color: #f0f6ff;
     font-weight: 600;
@@ -189,9 +333,9 @@ QPushButton[variant="success"]:hover {{
     color: {TEXT};
 }}
 QPushButton[variant="success"]:checked {{
-    background: rgba(47, 182, 117, 0.18);
+    background: rgba(47, 182, 117, 0.20);
     border-color: {SUCCESS};
-    color: #7ce8b4;
+    color: #82e9b8;
 }}
 
 QPushButton[variant="action"] {{
@@ -207,7 +351,7 @@ QPushButton[variant="action"]:hover {{
 QPushButton[variant="warn"] {{
     background: {CARD_HI};
     border-color: {BORDER};
-    color: #d7b78a;
+    color: #e0bf8e;
 }}
 QPushButton[variant="warn"]:hover {{
     background: #2c2a27;
@@ -220,18 +364,18 @@ QPushButton[variant="warn"]:checked {{
 }}
 
 QPushButton[variant="danger"] {{
-    background: rgba(226, 82, 94, 0.10);
-    border-color: rgba(226, 82, 94, 0.42);
-    color: #ee8c95;
+    background: rgba(226, 82, 94, 0.12);
+    border-color: rgba(226, 82, 94, 0.45);
+    color: #f2949c;
 }}
 QPushButton[variant="danger"]:hover {{
-    background: rgba(226, 82, 94, 0.22);
+    background: rgba(226, 82, 94, 0.24);
     border-color: {DANGER};
     color: #ffd6da;
 }}
 QPushButton[variant="danger"]:checked {{
-    background: {DANGER};
-    border-color: {DANGER};
+    background: {DANGER_SOLID};
+    border-color: #f06a76;
     color: #ffffff;
 }}
 
@@ -260,23 +404,28 @@ QPushButton[variant="ghost"]:hover {{
     color: {TEXT};
 }}
 QPushButton[variant="ghost"]:checked {{
-    background: {CARD_HI};
-    border-color: {BORDER};
-    color: {TEXT};
+    background: rgba(71, 159, 250, 0.16);
+    border-color: rgba(71, 159, 250, 0.45);
+    color: #e8f3ff;
 }}
 
 QPushButton[variant="icon"] {{
     background: {PANEL};
     border: 1px solid {BORDER};
     border-radius: 6px;
-    padding: 2px 0px;
+    padding: 4px;
     font-size: 14px;
     font-weight: 600;
     color: {TEXT_DIM};
 }}
 QPushButton[variant="icon"]:hover {{
     background: {CARD_HI};
+    border-color: #414b63;
     color: {TEXT};
+}}
+QPushButton[variant="icon"]:focus {{
+    border: 2px solid {ACCENT};
+    padding: 3px;
 }}
 
 /* Сегментированный переключатель (3D Зал / 2D План, фильтры профилей) */
@@ -284,7 +433,7 @@ QPushButton[variant="segment"] {{
     background: {PANEL};
     border: 1px solid {BORDER};
     border-radius: 6px;
-    padding: 5px 12px;
+    padding: 6px 12px;
     color: {TEXT_DIM};
 }}
 QPushButton[variant="segment"]:hover {{
@@ -292,7 +441,7 @@ QPushButton[variant="segment"]:hover {{
     background: {CARD_HI};
 }}
 QPushButton[variant="segment"]:checked {{
-    background: rgba(71, 159, 250, 0.20);
+    background: rgba(71, 159, 250, 0.22);
     border-color: {ACCENT};
     color: #eef6ff;
 }}
@@ -301,25 +450,33 @@ QPushButton[variant="segment"]:checked {{
 QPushButton#pad {{
     background: {PANEL};
     border: 1px solid {BORDER};
-    border-left: 3px solid #333b4d;
+    border-left: 3px solid #3a4358;
     border-radius: 8px;
-    padding: 10px 10px;
+    padding: 10px 12px;
     font-weight: 500;
     text-align: left;
     color: {TEXT};
 }}
 QPushButton#pad[hasHotkey="true"] {{
-    border-left: 3px solid rgba(71, 159, 250, 0.65);
+    border-left: 3px solid rgba(71, 159, 250, 0.72);
+}}
+QPushButton#pad[cueKind="chase"] {{
+    border-left: 3px solid rgba(123, 102, 238, 0.80);
 }}
 QPushButton#pad:hover {{
     background: {CARD_HI};
-    border-color: #394359;
+    border-color: #414b63;
     border-left: 3px solid {ACCENT};
+}}
+QPushButton#pad:focus {{
+    border: 2px solid {ACCENT};
+    border-left: 3px solid {ACCENT};
+    padding: 9px 11px;
 }}
 QPushButton#pad:checked {{
     background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-        stop:0 rgba(71, 159, 250, 0.24),
-        stop:1 rgba(123, 102, 238, 0.12));
+        stop:0 rgba(71, 159, 250, 0.26),
+        stop:1 rgba(123, 102, 238, 0.14));
     border: 1px solid {ACCENT};
     border-left: 3px solid {ACCENT};
     color: #ffffff;
@@ -338,11 +495,14 @@ QCheckBox::indicator {{
     width: 16px;
     height: 16px;
     border-radius: 4px;
-    border: 1px solid #384156;
+    border: 1px solid #3e485f;
     background: {PANEL};
 }}
 QCheckBox::indicator:hover {{
     border-color: {ACCENT};
+}}
+QCheckBox::indicator:focus {{
+    border: 2px solid {ACCENT};
 }}
 QCheckBox::indicator:checked {{
     background: {ACCENT};
@@ -350,24 +510,32 @@ QCheckBox::indicator:checked {{
 }}
 
 /* ---------- ползунки ---------- */
+QSlider {{
+    background: transparent;
+    border: none;
+    min-height: 20px;
+}}
 QSlider::groove:horizontal {{
     height: 5px;
     background: #232836;
+    border: none;
     border-radius: 2px;
 }}
 QSlider::sub-page:horizontal {{
     background: {ACCENT};
+    border: none;
     border-radius: 2px;
 }}
 QSlider::add-page:horizontal {{
     background: #232836;
+    border: none;
     border-radius: 2px;
 }}
 QSlider::handle:horizontal {{
     background: #e9effa;
     width: 13px;
     height: 13px;
-    margin: -5px 0;
+    margin: -4px 0;
     border-radius: 7px;
     border: 2px solid {ACCENT};
 }}
@@ -375,42 +543,52 @@ QSlider::handle:horizontal:hover {{
     background: #ffffff;
     border-color: #7cc0ff;
 }}
+QSlider::handle:horizontal:focus {{
+    background: #ffffff;
+    border: 2px solid #9acbff;
+}}
 QSlider::groove:vertical {{
     width: 5px;
     background: #232836;
+    border: none;
     border-radius: 2px;
 }}
 QSlider::sub-page:vertical {{
     background: #232836;
+    border: none;
     border-radius: 2px;
 }}
 QSlider::add-page:vertical {{
     background: {ACCENT};
+    border: none;
     border-radius: 2px;
 }}
 QSlider::handle:vertical {{
     background: #e9effa;
     width: 13px;
     height: 13px;
-    margin: 0 -5px;
+    margin: 0 -4px;
     border-radius: 7px;
     border: 2px solid {ACCENT};
 }}
 
 /* ---------- поля ввода ---------- */
+QSpinBox, QDoubleSpinBox {{
+    font-family: {MONO_FONT_FAMILY};
+}}
 QSpinBox, QDoubleSpinBox, QLineEdit, QComboBox {{
     background: {PANEL};
     border: 1px solid {BORDER};
     border-radius: 7px;
-    padding: 4px 8px;
+    padding: 5px 8px;
     selection-background-color: {ACCENT};
     selection-color: #081320;
 }}
 QSpinBox:hover, QDoubleSpinBox:hover, QLineEdit:hover, QComboBox:hover {{
-    border-color: #3a4358;
+    border-color: #46516b;
 }}
 QSpinBox:focus, QDoubleSpinBox:focus, QLineEdit:focus, QComboBox:focus {{
-    border-color: {ACCENT};
+    border: 1.5px solid {ACCENT};
 }}
 QSpinBox::up-button, QSpinBox::down-button,
 QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {{
@@ -419,7 +597,7 @@ QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {{
 }}
 QComboBox::drop-down {{
     border: none;
-    width: 20px;
+    width: 22px;
 }}
 QComboBox QAbstractItemView {{
     background: {CARD};
@@ -431,16 +609,20 @@ QComboBox QAbstractItemView {{
     padding: 4px;
 }}
 
-/* ---------- списки / лог ---------- */
-QListWidget, QPlainTextEdit, QTextEdit {{
+/* ---------- списки / таблицы / прогресс ---------- */
+QListWidget, QPlainTextEdit, QTextEdit, QTableWidget {{
     background: {PANEL};
     border: 1px solid {BORDER};
     border-radius: 8px;
     padding: 4px;
     outline: none;
+    gridline-color: #232937;
+}}
+QListWidget:focus, QPlainTextEdit:focus, QTextEdit:focus, QTableWidget:focus {{
+    border-color: {ACCENT};
 }}
 QListWidget::item {{
-    padding: 5px 8px;
+    padding: 6px 8px;
     border-radius: 5px;
 }}
 QListWidget::item:hover {{
@@ -450,6 +632,36 @@ QListWidget::item:selected {{
     background: rgba(71, 159, 250, 0.22);
     color: #ffffff;
 }}
+QHeaderView::section {{
+    background: {CARD};
+    color: {TEXT_DIM};
+    border: none;
+    border-bottom: 1px solid {BORDER};
+    padding: 5px 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+}}
+QTableWidget::item {{
+    padding: 4px 6px;
+}}
+QTableWidget::item:selected {{
+    background: rgba(71, 159, 250, 0.22);
+    color: #ffffff;
+}}
+QProgressBar {{
+    background: {PANEL};
+    border: 1px solid {BORDER};
+    border-radius: 6px;
+    text-align: center;
+    font-family: {MONO_FONT_FAMILY};
+    font-size: 11px;
+    color: {TEXT};
+    min-height: 18px;
+}}
+QProgressBar::chunk {{
+    background: {ACCENT};
+    border-radius: 5px;
+}}
 
 /* ---------- скроллбары ---------- */
 QScrollBar:vertical {{
@@ -458,12 +670,12 @@ QScrollBar:vertical {{
     margin: 2px;
 }}
 QScrollBar::handle:vertical {{
-    background: #2b3244;
+    background: #30384c;
     border-radius: 4px;
     min-height: 28px;
 }}
 QScrollBar::handle:vertical:hover {{
-    background: #3b455e;
+    background: #434e69;
 }}
 QScrollBar:horizontal {{
     background: transparent;
@@ -471,7 +683,7 @@ QScrollBar:horizontal {{
     margin: 2px;
 }}
 QScrollBar::handle:horizontal {{
-    background: #2b3244;
+    background: #30384c;
     border-radius: 4px;
     min-width: 28px;
 }}
@@ -487,13 +699,17 @@ QToolTip {{
     background: {CARD_HI};
     color: {TEXT};
     border: 1px solid {BORDER};
-    padding: 4px 8px;
+    padding: 5px 9px;
     border-radius: 6px;
 }}
 QStatusBar {{
     background: {PANEL};
     color: {TEXT_DIM};
     border-top: 1px solid {BORDER};
+    padding: 2px 6px;
+}}
+QStatusBar::item {{
+    border: none;
 }}
 """
 
@@ -505,21 +721,42 @@ def apply_theme(app: QApplication) -> None:
 
 def set_variant(btn: QPushButton, variant: str) -> None:
     btn.setProperty("variant", variant)
+    btn.setCursor(Qt.CursorShape.PointingHandCursor)
     btn.style().unpolish(btn)
     btn.style().polish(btn)
 
 
-def card(title: str = "") -> tuple[QFrame, QVBoxLayout]:
-    """Возвращает (frame, layout) — спокойную карточку-секцию без кричащего КАПСА."""
+def apply_pointer_cursors(root: QWidget) -> None:
+    """Назначает PointingHandCursor всем кнопкам и слайдерам внутри контейнера."""
+    for btn in root.findChildren(QPushButton):
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+    for sl in root.findChildren(QSlider):
+        sl.setCursor(Qt.CursorShape.PointingHandCursor)
+
+
+def card(title: str = "", hint: str = "") -> tuple[QFrame, QVBoxLayout]:
+    """Возвращает (frame, layout) — спокойную карточку-секцию с опциональной подсказкой справа."""
     f = QFrame()
     f.setObjectName("card")
     lay = QVBoxLayout(f)
     lay.setContentsMargins(12, 10, 12, 12)
     lay.setSpacing(8)
-    if title:
-        t = QLabel(title)
-        t.setObjectName("cardTitle")
-        lay.addWidget(t)
+    if title or hint:
+        hdr_w = QWidget()
+        hdr_w.setSizePolicy(hdr_w.sizePolicy().horizontalPolicy(), hdr_w.sizePolicy().Policy.Fixed)
+        hdr = QHBoxLayout(hdr_w)
+        hdr.setContentsMargins(0, 0, 0, 2)
+        hdr.setSpacing(8)
+        if title:
+            t = QLabel(title)
+            t.setObjectName("cardTitle")
+            hdr.addWidget(t)
+        hdr.addStretch(1)
+        if hint:
+            h = QLabel(hint)
+            h.setObjectName("cardHint")
+            hdr.addWidget(h)
+        lay.addWidget(hdr_w, 0)
     return f, lay
 
 
@@ -552,10 +789,10 @@ class ToggleSwitch(QPushButton):
         self.update()
 
     def sizeHint(self) -> QSize:
-        w = 42
+        w = 44
         if self.text():
             w += 10 + self.fontMetrics().horizontalAdvance(self.text())
-        return QSize(w, 24)
+        return QSize(w, 26)
 
     def _get_offset(self) -> float:
         return self._offset
@@ -604,6 +841,11 @@ class ToggleSwitch(QPushButton):
             p.drawRoundedRect(track.adjusted(-2, -2, 2, 2), h / 2 + 2, h / 2 + 2)
         p.setBrush(col)
         p.drawRoundedRect(track, h / 2, h / 2)
+        if self.hasFocus():
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(QColor(ACCENT), 1.8))
+            p.drawRoundedRect(track.adjusted(-1.5, -1.5, 1.5, 1.5), h / 2 + 1.5, h / 2 + 1.5)
+            p.setPen(Qt.PenStyle.NoPen)
         d = h - 6.0
         x = track.left() + 3.0 + (track.width() - d - 6.0) * self._offset
         p.setBrush(QColor("#f4f7fc") if self.isEnabled() else QColor("#7c8496"))
@@ -637,10 +879,10 @@ class ColorChip(QPushButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._c = QColor(color)
         self._hover = False
-        self.setMinimumHeight(32)
+        self.setMinimumSize(0, 34)
 
     def sizeHint(self) -> QSize:
-        return QSize(82, 32)
+        return QSize(72, 34)
 
     def enterEvent(self, e) -> None:  # type: ignore[override]
         self._hover = True
@@ -680,6 +922,11 @@ class ColorChip(QPushButton):
 
         p.drawRoundedRect(r, 7.0, 7.0)
 
+        if self.hasFocus():
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(QColor(ACCENT), 1.8))
+            p.drawRoundedRect(r.adjusted(-1.0, -1.0, 1.0, 1.0), 8.0, 8.0)
+
         # Цветовая точка-индикатор слева
         dot_r = 4.0
         dot_center = QPointF(r.left() + 9.5, r.center().y())
@@ -701,6 +948,11 @@ class ColorChip(QPushButton):
             p.setBrush(QColor(0, 0, 0, 40))
             p.drawRoundedRect(r, 7.0, 7.0)
 
+        if self.hasFocus():
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(QColor(ACCENT), 1.8))
+            p.drawRoundedRect(r.adjusted(-1.0, -1.0, 1.0, 1.0), 8.0, 8.0)
+
 
 # ---------------------------------------------------------------- слайдер с подписью
 class LabeledSlider(QWidget):
@@ -721,9 +973,10 @@ class LabeledSlider(QWidget):
         self.slider.setValue(value)
         self.slider.setCursor(Qt.CursorShape.PointingHandCursor)
         self.lbl = QLabel()
-        self.lbl.setMinimumWidth(42)
+        self.lbl.setMinimumWidth(48)
         self.lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.lbl.setProperty("dim", True)
+        self.lbl.setProperty("mono", True)
         lay = QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(8)
@@ -741,6 +994,76 @@ class LabeledSlider(QWidget):
 
     def setValue(self, v: int) -> None:
         self.slider.setValue(v)
+
+
+class FlowLayout(QLayout):
+    """Адаптивный layout с автоматическим переносом кнопок на следующую строку при сужении окна."""
+
+    def __init__(self, parent: QWidget | None = None, margin: int = 0, spacing: int = 6) -> None:
+        super().__init__(parent)
+        self._items: list[QLayoutItem] = []
+        self._h_space = spacing
+        self._v_space = spacing
+        self.setContentsMargins(margin, margin, margin, margin)
+
+    def addItem(self, item: QLayoutItem) -> None:
+        self._items.append(item)
+
+    def count(self) -> int:
+        return len(self._items)
+
+    def itemAt(self, index: int) -> QLayoutItem | None:
+        return self._items[index] if 0 <= index < len(self._items) else None
+
+    def takeAt(self, index: int) -> QLayoutItem | None:
+        return self._items.pop(index) if 0 <= index < len(self._items) else None
+
+    def expandingDirections(self) -> Qt.Orientation:
+        return Qt.Orientation(0)
+
+    def hasHeightForWidth(self) -> bool:
+        return True
+
+    def heightForWidth(self, width: int) -> int:
+        return self._do_layout(QRect(0, 0, width, 0), test_only=True)
+
+    def setGeometry(self, rect: QRect) -> None:
+        super().setGeometry(rect)
+        self._do_layout(rect, test_only=False)
+
+    def sizeHint(self) -> QSize:
+        return self.minimumSize()
+
+    def minimumSize(self) -> QSize:
+        size = QSize()
+        for item in self._items:
+            size = size.expandedTo(item.minimumSize())
+        m = self.contentsMargins()
+        size += QSize(m.left() + m.right(), m.top() + m.bottom())
+        return size
+
+    def _do_layout(self, rect: QRect, test_only: bool) -> int:
+        m = self.contentsMargins()
+        eff = rect.adjusted(m.left(), m.top(), -m.right(), -m.bottom())
+        x = eff.x()
+        y = eff.y()
+        line_h = 0
+        for item in self._items:
+            w = item.widget()
+            if w is not None and not w.isVisibleTo(self.parentWidget()):
+                continue
+            hint = item.sizeHint()
+            next_x = x + hint.width() + self._h_space
+            if next_x - self._h_space > eff.right() and line_h > 0:
+                x = eff.x()
+                y += line_h + self._v_space
+                next_x = x + hint.width() + self._h_space
+                line_h = 0
+            if not test_only:
+                item.setGeometry(QRect(QPoint(x, y), hint))
+            x = next_x
+            line_h = max(line_h, hint.height())
+        return y + line_h - rect.y() + m.bottom()
 
 
 def wrap_scroll(widget: QWidget) -> QScrollArea:

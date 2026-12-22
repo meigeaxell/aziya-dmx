@@ -34,8 +34,11 @@ from ui.dmx_theme import (
     WARN,
     LabeledSlider,
     ToggleSwitch,
+    apply_pointer_cursors,
     card,
+    mono_font,
     set_variant,
+    svg_icon,
     wrap_scroll,
 )
 
@@ -210,20 +213,17 @@ class AudioSpectrumWidget(QWidget):
         p.setBrush(led_c)
         p.drawEllipse(QPointF(24, 19), led_r * 0.72, led_r * 0.72)
 
-        hud_font = QFont(self.font())
-        hud_font.setPointSize(10)
-        hud_font.setBold(True)
+        hud_font = mono_font(10, bold=True)
         p.setFont(hud_font)
         p.setPen(QColor(TEXT))
-        bpm_txt = f"{f.bpm:.0f} BPM" if (self.active and f.bpm > 0) else "— BPM"
+        bpm_txt = f"{f.bpm:3.0f} BPM" if (self.active and f.bpm > 0) else "--- BPM"
         state_txt = "ТИШИНА" if (self.active and f.is_silent) else ("LIVE" if self.active else "ВЫКЛ")
         p.drawText(QRectF(38, 8, 220, 22), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, f"{state_txt}   ·   {bpm_txt}")
 
-        sub_font = QFont(self.font())
-        sub_font.setPointSize(9)
+        sub_font = mono_font(9, bold=False)
         p.setFont(sub_font)
         p.setPen(QColor(TEXT_DIM))
-        info = f"BASS {int(f.bass * 100)}%   MID {int(f.mid * 100)}%   HIGH {int(f.high * 100)}%   ·   Тяни линии мышкой"
+        info = f"BASS {int(f.bass * 100):3d}%  MID {int(f.mid * 100):3d}%  HIGH {int(f.high * 100):3d}%  ·  Тяни линии мышкой"
         p.drawText(QRectF(plot.left() + 180, 8, plot.width() - 180, 22), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, info)
 
         # Bottom frequency labels
@@ -267,11 +267,11 @@ class AudioPanel(QWidget):
         root.setSpacing(10)
 
         # Top card: Spectrum Visualizer
-        vis_card, vis_lay = card("Спектр и границы срабатывания (перетаскивай линии BEAT / GATE)")
+        vis_card, vis_lay = card("Спектр и пороги", "перетаскивай линии BEAT / GATE")
         self.spectrum = AudioSpectrumWidget(self.settings, self)
         self.spectrum.beatThresholdDragged.connect(self._on_beat_dragged)
         self.spectrum.noiseGateDragged.connect(self._on_gate_dragged)
-        vis_lay.addWidget(self.spectrum)
+        vis_lay.addWidget(self.spectrum, stretch=1)
         root.addWidget(vis_card, stretch=2)
 
         # Bottom row: 3 studio cards in a responsive scrollable grid (3 / 2 / 1 columns)
@@ -287,8 +287,9 @@ class AudioPanel(QWidget):
         dev_row.setSpacing(6)
         self.device_combo = QComboBox()
         self.device_combo.currentIndexChanged.connect(self._on_device_changed)
-        refresh_btn = QPushButton("↻")
-        refresh_btn.setFixedWidth(30)
+        refresh_btn = QPushButton("")
+        refresh_btn.setFixedSize(32, 30)
+        refresh_btn.setIcon(svg_icon("refresh", TEXT_DIM, 14))
         set_variant(refresh_btn, "icon")
         refresh_btn.setToolTip("Обновить список микрофонов / аудиовходов")
         refresh_btn.clicked.connect(self.refresh_devices)
@@ -300,7 +301,8 @@ class AudioPanel(QWidget):
         self.enable_switch.toggled.connect(self._on_enable_toggled)
         src_lay.addWidget(self.enable_switch)
 
-        self.test_beat_switch = ToggleSwitch("Тест-бит 124 BPM (без микрофона)", WARN)
+        self.test_beat_switch = ToggleSwitch("Тест-бит 124 BPM", WARN)
+        self.test_beat_switch.setToolTip("Встроенный генератор бита 124 BPM для настройки порогов без микрофона")
         self.test_beat_switch.toggled.connect(self._on_test_beat_toggled)
         src_lay.addWidget(self.test_beat_switch)
 
@@ -313,7 +315,8 @@ class AudioPanel(QWidget):
 
         # --- Card 2: Thresholds & Frequency ---
         thr_card, thr_lay = card("Пороги и частоты")
-        self.agc_switch = ToggleSwitch("Автоуровень (AGC — выравнивает громкость)", ACCENT)
+        self.agc_switch = ToggleSwitch("Автоуровень (AGC)", ACCENT)
+        self.agc_switch.setToolTip("Автоматически выравнивает громкость входного сигнала")
         self.agc_switch.toggled.connect(self._on_control_changed)
         thr_lay.addWidget(self.agc_switch)
 
@@ -349,7 +352,8 @@ class AudioPanel(QWidget):
         color_row.addWidget(self.color_beats_combo)
         react_lay.addLayout(color_row)
 
-        self.react_flash_sw = ToggleSwitch("Короткий Flash на сильный удар", WARN)
+        self.react_flash_sw = ToggleSwitch("Flash на сильный удар", WARN)
+        self.react_flash_sw.setToolTip("Короткий синхронный стробоскоп при сильном ударе баса")
         self.react_flash_sw.toggled.connect(self._on_control_changed)
         react_lay.addWidget(self.react_flash_sw)
 
@@ -367,9 +371,12 @@ class AudioPanel(QWidget):
         react_lay.addStretch(1)
         self._react_card = react_card
         self._cards = (self._src_card, self._thr_card, self._react_card)
+        for c in self._cards:
+            c.setMinimumWidth(0)
         self._relayout_cards(3)
 
         root.addWidget(wrap_scroll(self._cards_host), stretch=3)
+        apply_pointer_cursors(self)
 
     def _relayout_cards(self, n_cols: int) -> None:
         if n_cols == self._cards_cols:

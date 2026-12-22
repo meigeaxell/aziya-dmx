@@ -3,8 +3,11 @@ from __future__ import annotations
 import concurrent.futures
 import ipaddress
 import math
+import os
 import re
+import shutil
 import socket
+import struct
 import subprocess
 import sys
 import threading
@@ -13,6 +16,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable, Sequence
 
 from core.floor_calibration import (
@@ -50,6 +54,8 @@ class DiscoveredCamera:
 
     @property
     def label(self) -> str:
+        if self.ip == "local":
+            return self.app_name
         return f"{self.app_name} — {self.ip}:{self.port} ({self.latency_ms:.0f} мс)"
 
 
@@ -230,6 +236,256 @@ def discover_phone_cameras(
     return found
 
 
+def _v4l2_is_video_capture(dev_path: str) -> bool:
+    """Проверяет через Linux VIDIOC_QUERYCAP, что /dev/videoN поддерживает V4L2_CAP_VIDEO_CAPTURE (а не только metadata)."""
+    try:
+        import fcntl  # type: ignore[import-not-found]
+    except ImportError:
+        return True
+    VIDIOC_QUERYCAP = 0x80685600
+    V4L2_CAP_VIDEO_CAPTURE = 0x00000001
+    V4L2_CAP_DEVICE_CAPS = 0x80000000
+    fd = -1
+    try:
+        fd = os.open(dev_path, os.O_RDWR | os.O_NONBLOCK)
+        buf = bytearray(104)
+        fcntl.ioctl(fd, VIDIOC_QUERYCAP, buf, True)
+        caps, dev_caps = struct.unpack_from("<II", buf, 84)
+        eff = dev_caps if (caps & V4L2_CAP_DEVICE_CAPS) else caps
+        return bool(eff & V4L2_CAP_VIDEO_CAPTURE)
+    except OSError:
+        # Если устройство занято или нет прав на querycap — оставляем в списке, чтобы пользователь видел его
+        return True
+    finally:
+        if fd >= 0:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
+
+def discover_local_cameras(sysfs_root: str | Path = "/sys/class/video4linux") -> list[DiscoveredCamera]:
+    """
+    Обнаруживает локальные и виртуальные камеры (Iriun Webcam, scrcpy --v4l2-sink, DroidCam Client, OBS, USB).
+    На Linux читает /sys/class/video4linux/video*/name без внешних зависимостей.
+    На Windows/macOS перебирает индексы через cv2, если установлен opencv-python-headless.
+    """
+    cams: list[DiscoveredCamera] = []
+    if sys.platform.startswith("linux") or Path(sysfs_root).is_dir():
+        root = Path(sysfs_root)
+        if root.is_dir():
+            nodes: list[tuple[int, Path]] = []
+            for entry in root.iterdir():
+                m = re.fullmatch(r"video(\d+)", entry.name)
+                if m:
+                    nodes.append((int(m.group(1)), entry))
+            nodes.sort(key=lambda item: item[0])
+            for idx, entry in nodes:
+                dev_path = f"/dev/video{idx}"
+                if sysfs_root == "/sys/class/video4linux" and not Path(dev_path).exists():
+                    continue
+                if sysfs_root == "/sys/class/video4linux" and not _v4l2_is_video_capture(dev_path):
+                    continue
+                name_file = entry / "name"
+                try:
+                    raw_name = name_file.read_text(encoding="utf-8", errors="replace").strip() if name_file.is_file() else ""
+                except OSError:
+                    raw_name = ""
+                disp_name = raw_name or f"Video {idx}"
+                uri = f"v4l2://{dev_path}"
+                cams.append(
+                    DiscoveredCamera(
+                        ip="local",
+                        port=idx,
+                        stream_url=uri,
+                        shot_url=uri,
+                        app_name=f"{disp_name} ({dev_path})",
+                        latency_ms=1.0,
+                    )
+                )
+        # Поднимаем виртуальные камеры телефона (Iriun / scrcpy / DroidCam / v4l2loopback) в начало списка
+        def _priority(cam: DiscoveredCamera) -> tuple[int, int]:
+            low = cam.app_name.lower()
+            if any(k in low for k in ("iriun", "scrcpy", "droidcam", "loopback", "obs")):
+                return (0, cam.port)
+            return (1, cam.port)
+
+        cams.sort(key=_priority)
+        return cams
+
+    # Windows / macOS: опционально через OpenCV (если установлен opencv-python-headless)
+    try:
+        import cv2  # type: ignore[import-not-found]
+    except ImportError:
+        return cams
+
+    for idx in range(6):
+        cap = None
+        try:
+            backend = getattr(cv2, "CAP_DSHOW", 0) if sys.platform == "win32" else 0
+            cap = cv2.VideoCapture(idx, backend) if backend else cv2.VideoCapture(idx)
+            if cap is not None and cap.isOpened():
+                uri = f"cam://{idx}"
+                cams.append(
+                    DiscoveredCamera(
+                        ip="local",
+                        port=idx,
+                        stream_url=uri,
+                        shot_url=uri,
+                        app_name=f"Системная камера #{idx} (Iriun / USB)",
+                        latency_ms=1.0,
+                    )
+                )
+        except Exception:
+            pass
+        finally:
+            if cap is not None:
+                try:
+                    cap.release()
+                except Exception:
+                    pass
+    return cams
+
+
+def discover_all_cameras(
+    timeout_s: float = 0.32,
+    max_workers: int = 64,
+    extra_ips: Sequence[str] = (),
+    stop_event: threading.Event | None = None,
+) -> list[DiscoveredCamera]:
+    """Ищет сначала локальные камеры (Iriun / scrcpy / USB V4L2), затем сетевые Android-камеры."""
+    local_cams = discover_local_cameras()
+    net_cams = discover_phone_cameras(
+        timeout_s=timeout_s,
+        max_workers=max_workers,
+        extra_ips=extra_ips,
+        stop_event=stop_event,
+    )
+    return [*local_cams, *net_cams]
+
+
+class LocalCameraClient:
+    """
+    Клиент захвата свежих JPEG-кадров с локальных и виртуальных камер
+    (Iriun Webcam, scrcpy --v4l2-sink=/dev/videoN, OBS Virtual Cam, USB-вебкамеры).
+    На Linux работает нативно через cv2 или системный ffmpeg (без новых Python-зависимостей).
+    """
+
+    def __init__(self, source: str, timeout_s: float = 4.0) -> None:
+        self.raw_url = source.strip()
+        self.timeout_s = timeout_s
+        self.stream_url = self.raw_url
+        self.shot_url = self.raw_url
+        self.device: str | int = self._parse_source(self.raw_url)
+        self._cap = None
+        self._cap_lock = threading.Lock()
+
+    @staticmethod
+    def _parse_source(source: str) -> str | int:
+        s = source.strip()
+        if s.startswith("v4l2://"):
+            return s[len("v4l2://") :]
+        if s.startswith("cam://"):
+            tail = s[len("cam://") :]
+            return int(tail) if tail.isdigit() else tail
+        if s.isdigit():
+            return int(s)
+        return s
+
+    def _grab_via_cv2(self) -> bytes | None:
+        try:
+            import cv2  # type: ignore[import-not-found]
+        except ImportError:
+            return None
+        with self._cap_lock:
+            if self._cap is None or not self._cap.isOpened():
+                if isinstance(self.device, int) and sys.platform == "win32":
+                    backend = getattr(cv2, "CAP_DSHOW", 0)
+                    self._cap = cv2.VideoCapture(self.device, backend) if backend else cv2.VideoCapture(self.device)
+                elif isinstance(self.device, str) and sys.platform.startswith("linux"):
+                    backend = getattr(cv2, "CAP_V4L2", 0)
+                    self._cap = cv2.VideoCapture(self.device, backend) if backend else cv2.VideoCapture(self.device)
+                else:
+                    self._cap = cv2.VideoCapture(self.device)
+                if not self._cap.isOpened():
+                    self._cap.release()
+                    self._cap = None
+                    raise RuntimeError(f"Не удалось открыть локальную камеру: {self.device}")
+            # Сбрасываем буферный кадр, чтобы получить актуальную картинку после поворота пушки
+            self._cap.grab()
+            ok, frame = self._cap.read()
+            if not ok or frame is None:
+                raise RuntimeError(f"Камера {self.device} не вернула кадр.")
+            ok_enc, buf = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 88])
+            if not ok_enc:
+                raise RuntimeError("Не удалось закодировать кадр локальной камеры в JPEG.")
+            return bytes(buf)
+
+    def _grab_via_ffmpeg(self, timeout_s: float) -> bytes:
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            raise RuntimeError(
+                "Для локальных камер (/dev/video*, Iriun, scrcpy) нужен системный ffmpeg или пакет opencv-python-headless."
+            )
+        if not isinstance(self.device, str) or not self.device.startswith("/dev/"):
+            raise RuntimeError(
+                f"Источник {self.device!r} на Windows/macOS требует пакет opencv-python-headless (pip install opencv-python-headless)."
+            )
+        cmd = [
+            ffmpeg,
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-f",
+            "v4l2",
+            "-i",
+            self.device,
+            "-frames:v",
+            "1",
+            "-f",
+            "image2pipe",
+            "-vcodec",
+            "mjpeg",
+            "-",
+        ]
+        proc = subprocess.run(cmd, capture_output=True, timeout=max(2.0, timeout_s))
+        data = proc.stdout or b""
+        soi = data.find(b"\xff\xd8")
+        eoi = data.rfind(b"\xff\xd9")
+        if proc.returncode != 0 or soi < 0 or eoi <= soi:
+            err = (proc.stderr or b"").decode("utf-8", errors="replace").strip()
+            raise RuntimeError(f"Ошибка чтения {self.device} через ffmpeg: {err or 'нет кадра'}")
+        return data[soi : eoi + 2]
+
+    def grab_jpeg(self, timeout_s: float | None = None) -> bytes:
+        to = self.timeout_s if timeout_s is None else timeout_s
+        cv_bytes = self._grab_via_cv2()
+        if cv_bytes is not None:
+            return cv_bytes
+        return self._grab_via_ffmpeg(to)
+
+    def close(self) -> None:
+        with self._cap_lock:
+            if self._cap is not None:
+                try:
+                    self._cap.release()
+                except Exception:
+                    pass
+                self._cap = None
+
+
+def is_local_camera_source(source: str) -> bool:
+    s = source.strip()
+    return s.startswith("v4l2://") or s.startswith("cam://") or s.startswith("/dev/video") or s.isdigit()
+
+
+def open_camera_client(source: str, timeout_s: float = 3.5) -> PhoneCameraClient | LocalCameraClient:
+    """Фабрика клиента камеры: поддерживает локальные (Iriun, scrcpy, /dev/video*, cam://0) и сетевые (HTTP/MJPEG)."""
+    if is_local_camera_source(source):
+        return LocalCameraClient(source, timeout_s=timeout_s)
+    return PhoneCameraClient(source, timeout_s=timeout_s)
+
+
 class PhoneCameraClient:
     """Клиент для получения свежих JPEG-кадров с Android IP Webcam / DroidCam напрямую без прокси."""
 
@@ -296,6 +552,9 @@ class PhoneCameraClient:
                     if eoi >= 0:
                         return bytes(buf[soi : eoi + 2])
         raise RuntimeError(f"Не удалось получить JPEG-кадр с {url}")
+
+    def close(self) -> None:
+        return None
 
 
 class FloorHomography:

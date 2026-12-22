@@ -7,8 +7,12 @@ from unittest import mock
 
 from core.camera_calibration import (
     FloorHomography,
+    LocalCameraClient,
     PhoneCameraClient,
     detect_beam_spot,
+    discover_local_cameras,
+    is_local_camera_source,
+    open_camera_client,
     run_batch_auto_calibration,
 )
 from core.floor_calibration import FloorCalibrationModel
@@ -155,6 +159,51 @@ class CameraCalibrationTests(unittest.TestCase):
 
         c2 = PhoneCameraClient("http://192.168.43.1:4747")
         self.assertEqual(c2.stream_url, "http://192.168.43.1:4747/video")
+
+    def test_local_camera_discovery_iriun_scrcpy_and_factory(self) -> None:
+        import tempfile
+
+        self.assertTrue(is_local_camera_source("v4l2:///dev/video2"))
+        self.assertTrue(is_local_camera_source("/dev/video0"))
+        self.assertTrue(is_local_camera_source("cam://0"))
+        self.assertTrue(is_local_camera_source("1"))
+        self.assertFalse(is_local_camera_source("http://192.168.43.1:8080/video"))
+
+        c_v4l2 = open_camera_client("v4l2:///dev/video2")
+        self.assertIsInstance(c_v4l2, LocalCameraClient)
+        assert isinstance(c_v4l2, LocalCameraClient)
+        self.assertEqual(c_v4l2.device, "/dev/video2")
+
+        c_http = open_camera_client("http://192.168.43.1:8080/video")
+        self.assertIsInstance(c_http, PhoneCameraClient)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            sysfs = Path(tmp)
+            (sysfs / "video0").mkdir()
+            (sysfs / "video0" / "name").write_text("Integrated Webcam\n", encoding="utf-8")
+            (sysfs / "video2").mkdir()
+            (sysfs / "video2" / "name").write_text("Iriun Webcam\n", encoding="utf-8")
+            (sysfs / "video4").mkdir()
+            (sysfs / "video4" / "name").write_text("scrcpy-cam\n", encoding="utf-8")
+
+            cams = discover_local_cameras(sysfs_root=sysfs)
+            self.assertEqual(len(cams), 3)
+            # Виртуальные камеры телефона (Iriun / scrcpy) должны идти раньше встроенной вебки
+            self.assertIn("Iriun Webcam", cams[0].app_name)
+            self.assertEqual(cams[0].stream_url, "v4l2:///dev/video2")
+            self.assertIn("scrcpy-cam", cams[1].app_name)
+            self.assertEqual(cams[1].stream_url, "v4l2:///dev/video4")
+            self.assertIn("Integrated Webcam", cams[2].app_name)
+
+        # Проверка ffmpeg-пайпа для /dev/video2 на Linux без cv2
+        fake_jpeg = b"\xff\xd8\xff\xe0FAKEJPEG\xff\xd9"
+        fake_proc = mock.MagicMock(returncode=0, stdout=fake_jpeg, stderr=b"")
+        with mock.patch("core.camera_calibration.shutil.which", return_value="/usr/bin/ffmpeg"), mock.patch(
+            "core.camera_calibration.subprocess.run", return_value=fake_proc
+        ) as run_mock:
+            data = c_v4l2._grab_via_ffmpeg(3.0)
+            self.assertEqual(data, fake_jpeg)
+            run_mock.assert_called_once()
 
     def test_3d_canvas_updates_fixture_height_immediately(self) -> None:
         from PySide6.QtWidgets import QApplication
