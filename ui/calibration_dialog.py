@@ -268,6 +268,20 @@ class CalibrationDialog(QDialog):
         self.tilt_vert_spin.valueChanged.connect(self._recalc_if_ready)
         form.addRow("Вертикаль Tilt (raw):", self.tilt_vert_spin)
 
+        self.tilt_range_spin = QDoubleSpinBox()
+        self.tilt_range_spin.setRange(90.0, 360.0)
+        self.tilt_range_spin.setDecimals(1)
+        self.tilt_range_spin.setSingleStep(5.0)
+        self.tilt_range_spin.setSuffix("°")
+        self.tilt_range_spin.setValue(
+            float(self._candidate_model.tilt_range_deg)
+            if self._candidate_model is not None
+            else float(self.fixture.profile.tilt_range_deg)
+        )
+        self.tilt_range_spin.setToolTip("Полный механический ход головы по Tilt (у 7R Beam обычно 230°–250°, реже 270°)")
+        self.tilt_range_spin.valueChanged.connect(self._recalc_if_ready)
+        form.addRow("Ход Tilt (°):", self.tilt_range_spin)
+
         s1.addLayout(form)
         lv.addWidget(step1_card)
 
@@ -418,7 +432,7 @@ class CalibrationDialog(QDialog):
         # 90° от вертикали по Tilt -> луч смотрит горизонтально в сторону Pan=0
         t_vert = float(self.tilt_vert_spin.value())
         sign_t = int(self.sign_tilt_combo.currentData() or 1)
-        t_range = max(1.0, self.fixture.profile.tilt_range_deg)
+        t_range = max(1.0, float(self.tilt_range_spin.value()))
         t_hor = t_vert + sign_t * (90.0 / t_range) * RAW_MAX
         self._send_raw(0.0, t_hor)
 
@@ -486,7 +500,7 @@ class CalibrationDialog(QDialog):
                 sign_pan=int(self.sign_pan_combo.currentData() or 1),
                 sign_tilt=int(self.sign_tilt_combo.currentData() or 1),
                 pan_range_deg=self.fixture.profile.pan_range_deg,
-                tilt_range_deg=self.fixture.profile.tilt_range_deg,
+                tilt_range_deg=float(self.tilt_range_spin.value()),
                 mount=str(self.mount_combo.currentData() or "truss"),
                 floor_width_m=self._venue_w,
                 floor_length_m=self._venue_d,

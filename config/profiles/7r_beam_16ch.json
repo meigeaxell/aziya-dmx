@@ -32,7 +32,7 @@
   "prism_rot_idle": 63,
   "prism_rot_spin": 159,
   "pan_range_deg": 540.0,
-  "tilt_range_deg": 270.0,
+  "tilt_range_deg": 230.0,
   "max_pan_speed_deg_s": 380.0,
   "max_tilt_speed_deg_s": 280.0,
   "defaults": {

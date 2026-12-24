@@ -1121,10 +1121,14 @@ class MainWindow(QMainWindow):
         cfg_dir_btn = QPushButton("Папка настроек")
         cfg_dir_btn.setToolTip(f"Открыть папку с venue.json, show.json, hotkeys.json ({self.venue_path.parent})")
         cfg_dir_btn.clicked.connect(self._open_config_dir)
+        laser_test_btn = QPushButton("Лазер: тест CH 1–17...")
+        laser_test_btn.setToolTip("Прямые ползунки 17 каналов лазера для проверки ширины, узоров и масштаба")
+        laser_test_btn.clicked.connect(self._open_laser_channel_test)
         files_row.addWidget(bg_btn)
         files_row.addWidget(save_btn)
         files_row.addWidget(load_btn)
         files_row.addWidget(cfg_dir_btn)
+        files_row.addWidget(laser_test_btn)
         files_row.addStretch(1)
         venue_v.addLayout(files_row)
         root.addWidget(venue_card)
@@ -1842,7 +1846,7 @@ class MainWindow(QMainWindow):
             self._apply_spot_uv(*self._last_spot_uv)
 
     def _apply_spot_uv(self, u: float, v: float) -> list[str]:
-        targets = self._target_placements()
+        targets = [p for p in self._target_placements() if p.profile_file != "rgbw_moving_head_17ch.json"]
         offs = fan_offsets(len(targets), self.fan_spin.value())
         unreach: list[str] = []
         for pl, f_off in zip(targets, offs):
@@ -1875,7 +1879,7 @@ class MainWindow(QMainWindow):
         self.canvas.stage_scene.update()
 
     def _on_path_drawn(self, points: list[PointUV]) -> None:
-        targets = self._target_placements()
+        targets = [p for p in self._target_placements() if p.profile_file != "rgbw_moving_head_17ch.json"]
         if not targets:
             return
         t_ids = [pl.id for pl in targets]
@@ -2440,6 +2444,117 @@ class MainWindow(QMainWindow):
             fx.rgbw = (0, 0, 0, 0)
             fx.set_aim_u16(0.0, 0.0, snap=True)
             self._update_status("Лазер: Синий круг ВЫКЛ.")
+
+    def _open_laser_channel_test(self) -> None:
+        fx = self.canvas.stage_scene.fixtures_map.get("rgbw_1")
+        if fx is None:
+            QMessageBox.information(self, "Лазер", "Прибор «Лазер» (rgbw_1) не найден в текущем зале.")
+            return
+        from PySide6.QtWidgets import QDialog
+
+        blue_circle = {
+            1: 242, 2: 48, 3: 0, 4: 10, 5: 0, 6: 0,
+            7: 43, 8: 85, 9: 127, 10: 20, 11: 0, 12: 0,
+            13: 0, 14: 0, 15: 0, 16: 0, 17: 0,
+        }
+        dlg = QDialog(self)
+        dlg.setWindowTitle(f"Лазер: тест каналов (DMX {fx.start_address}..{fx.start_address + 16})")
+        dlg.resize(460, 620)
+        root = QVBoxLayout(dlg)
+        hint = QLabel("Сдвигай каналы 1–17 по одному, чтобы найти ширину, зум, X/Y и узоры. Стартовые значения — синий круг.")
+        hint.setWordWrap(True)
+        hint.setProperty("dim", True)
+        root.addWidget(hint)
+
+        sliders: dict[int, QSlider] = {}
+        spins: dict[int, QSpinBox] = {}
+        syncing = [False]
+
+        def push_all() -> None:
+            vals = {ch: int(spins[ch].value()) for ch in range(1, 18)}
+            fx.raw_wire_mode = True
+            fx.blanked = False
+            fx.dimmer = 255
+            fx.shutter = None
+            fx.set_aim_u16(((vals[1] << 8) | vals[3]), ((vals[2] << 8) | vals[4]), snap=True)
+            fx.extra_channels = vals
+
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(4)
+        for ch in range(1, 18):
+            lbl = QLabel(f"CH {ch:2d} (DMX {fx.start_address + ch - 1}):")
+            sl = QSlider(Qt.Orientation.Horizontal)
+            sl.setRange(0, 255)
+            sp = QSpinBox()
+            sp.setRange(0, 255)
+            sp.setFixedWidth(56)
+            init_v = blue_circle[ch]
+            sl.setValue(init_v)
+            sp.setValue(init_v)
+
+            def _make_sync(c: int):
+                def _on_sl(v: int) -> None:
+                    if syncing[0]:
+                        return
+                    syncing[0] = True
+                    spins[c].setValue(v)
+                    syncing[0] = False
+                    push_all()
+
+                def _on_sp(v: int) -> None:
+                    if syncing[0]:
+                        return
+                    syncing[0] = True
+                    sliders[c].setValue(v)
+                    syncing[0] = False
+                    push_all()
+
+                return _on_sl, _on_sp
+
+            on_sl, on_sp = _make_sync(ch)
+            sl.valueChanged.connect(on_sl)
+            sp.valueChanged.connect(on_sp)
+            sliders[ch] = sl
+            spins[ch] = sp
+            grid.addWidget(lbl, ch - 1, 0)
+            grid.addWidget(sl, ch - 1, 1)
+            grid.addWidget(sp, ch - 1, 2)
+        root.addLayout(grid)
+
+        def set_preset(preset: dict[int, int]) -> None:
+            syncing[0] = True
+            for ch in range(1, 18):
+                v = int(preset.get(ch, 0))
+                sliders[ch].setValue(v)
+                spins[ch].setValue(v)
+            syncing[0] = False
+            push_all()
+
+        def copy_values() -> None:
+            nz = {ch: int(spins[ch].value()) for ch in range(1, 18) if spins[ch].value() > 0}
+            QApplication.clipboard().setText(str(nz))
+            self._update_status(f"Значения каналов лазера скопированы: {nz}")
+
+        row = QHBoxLayout()
+        preset_btn = QPushButton("Синий круг")
+        set_variant(preset_btn, "primary")
+        preset_btn.clicked.connect(lambda: set_preset(blue_circle))
+        zero_btn = QPushButton("Всё в 0")
+        set_variant(zero_btn, "danger")
+        zero_btn.clicked.connect(lambda: set_preset({}))
+        copy_btn = QPushButton("Копировать")
+        copy_btn.clicked.connect(copy_values)
+        close_btn = QPushButton("Закрыть")
+        close_btn.clicked.connect(dlg.accept)
+        row.addWidget(preset_btn)
+        row.addWidget(zero_btn)
+        row.addWidget(copy_btn)
+        row.addWidget(close_btn)
+        root.addLayout(row)
+
+        push_all()
+        dlg.exec()
 
     def _on_shutter_open(self) -> None:
         pct = 0
