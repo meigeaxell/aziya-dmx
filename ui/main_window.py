@@ -43,7 +43,7 @@ from core.drivers.artnet_driver import ArtNetDriver
 from core.drivers.dashard_win32 import DasHardDriver
 from core.drivers.lshard_driver import LsHardDriver
 from core.drivers.mock_driver import MockDriver
-from core.floor_calibration import append_calibration_log
+from core.calibration import append_calibration_log
 from core.path_player import PointUV, evaluate_path_targets, fan_offsets
 from core.script_exporter import export_standalone_script
 from models.fixture import U16_MAX
@@ -57,8 +57,7 @@ from models.scene import (
 )
 from models.venue import COLOR_HEX, FixturePlacement, VenueConfig, atomic_write_text
 from ui.audio_panel import AudioPanel
-from ui.calibration_ui import CalibrationDialog
-from ui.camera_calibration_dialog import CameraAutoCalibrationDialog
+from ui.calibration_dialog import CalibrationDialog
 from ui.canvas_3d import Stage3DWidget
 from ui.canvas_widget import MiniStage2DWidget, StageCanvasWidget
 from ui.dmx_theme import (
@@ -576,14 +575,6 @@ class MainWindow(QMainWindow):
         btn_row.addWidget(del_btn)
         btn_row.addWidget(cal_btn)
         list_vbox.addLayout(btn_row)
-
-        auto_cal_btn = QPushButton("Автокалибровка (камера Android)...")
-        auto_cal_btn.setIcon(svg_icon("camera", "#9acbff", 15))
-        auto_cal_btn.setMinimumHeight(34)
-        set_variant(auto_cal_btn, "primary")
-        auto_cal_btn.setToolTip("Автопоиск камеры Android, разметка 4 углов пола и массовая калибровка пушек на 5 или 9 точек")
-        auto_cal_btn.clicked.connect(self._open_camera_auto_calibration)
-        list_vbox.addWidget(auto_cal_btn)
 
         fixtures_tab_layout.addWidget(list_box)
 
@@ -1657,7 +1648,6 @@ class MainWindow(QMainWindow):
         pl.z_m = round(float(self.height_spin.value()), 3)
         if pl.floor_cal is not None:
             pl.floor_cal.gun_h = pl.z_m
-            pl.floor_cal.anchor_value = pl.z_m
             pl.floor_cal.mount = pl.mount
         pl.invert_pan = self.inv_pan_cb.isChecked()
         pl.invert_tilt = self.inv_tilt_cb.isChecked()
@@ -1704,13 +1694,12 @@ class MainWindow(QMainWindow):
             self,
             venue_w=self.venue.width_m,
             venue_d=self.venue.depth_m,
-            siblings=self.venue.fixtures,
         )
         if dlg.exec() and dlg.accepted_model is not None:
             m = dlg.accepted_model
             pl.apply_floor_calibration(m)
-            pl.x_m = max(0.0, min(self.venue.width_m, round(m.gun_x, 3)))
-            pl.y_m = max(0.0, min(self.venue.depth_m, round(m.gun_y, 3)))
+            pl.x_m = max(0.0, min(self.venue.width_m, round(m.stage_gun_x, 3)))
+            pl.y_m = max(0.0, min(self.venue.depth_m, round(m.stage_gun_y, 3)))
             pl.sync_fixture_calibration_flags(fx)
             append_calibration_log(self.venue_path.parent / "calibration.log", pl.name, m)
             self.canvas.refresh_items()
@@ -1724,50 +1713,6 @@ class MainWindow(QMainWindow):
         self.canvas_3d.update()
         st = pl.floor_cal.status if pl.floor_cal is not None else "UNRATED"
         self._update_status(f"Калибровка {pl.name} сохранена в {self.venue_path.name} (статус: {st}).")
-
-    def _open_camera_auto_calibration(self) -> None:
-        if not self.venue.fixtures:
-            QMessageBox.information(self, "Автокалибровка", "Сначала добавь хотя бы одну пушку.")
-            return
-        self._stop_motion()
-        dlg = CameraAutoCalibrationDialog(
-            placements=self.venue.fixtures,
-            fixtures_map=self.canvas.stage_scene.fixtures_map,
-            venue_w=self.venue.width_m,
-            venue_d=self.venue.depth_m,
-            parent=self,
-        )
-        if dlg.exec() and dlg.accepted_results:
-            by_id = {pl.id: pl for pl in self.venue.fixtures}
-            applied = 0
-            now = time.monotonic()
-            for res in dlg.accepted_results:
-                if res.model is None:
-                    continue
-                pl = by_id.get(res.fixture_id)
-                fx = self.canvas.stage_scene.fixtures_map.get(res.fixture_id)
-                if pl is None or fx is None:
-                    continue
-                m = res.model
-                pl.apply_floor_calibration(m)
-                pl.x_m = max(0.0, min(self.venue.width_m, round(m.gun_x, 3)))
-                pl.y_m = max(0.0, min(self.venue.depth_m, round(m.gun_y, 3)))
-                pl.sync_fixture_calibration_flags(fx)
-                fx.clear_raw_override()
-                apply_trajectory_or_ik(pl, fx, pl.target_u, pl.target_v, self.venue, now)
-                append_calibration_log(self.venue_path.parent / "calibration.log", pl.name, m)
-                applied += 1
-            self.venue.save(self.venue_path)
-            row = self.fixture_list.currentRow()
-            self._refresh_fixture_list()
-            if 0 <= row < self.fixture_list.count():
-                self.fixture_list.setCurrentRow(row)
-                self._load_inspector(self.venue.fixtures[row])
-            self.canvas.refresh_items()
-            self.canvas.stage_scene.update()
-            if hasattr(self, "canvas_3d"):
-                self.canvas_3d.update()
-            self._update_status(f"Автокалибровка по камере завершена: обновлено пушек {applied}, сохранено в {self.venue_path.name}.")
 
     def _on_list_row_changed(self, row: int) -> None:
         if 0 <= row < len(self.venue.fixtures):

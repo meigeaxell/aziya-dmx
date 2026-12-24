@@ -4,7 +4,6 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from core.floor_calibration import TrajectorySample, plan_floor_trajectory
 from core.path_player import PointUV, evaluate_path_targets
 from models.fixture import U16_MAX, Fixture
 from models.venue import FixturePlacement, VenueConfig, atomic_write_text
@@ -30,7 +29,7 @@ def _preview_uv_from_raw(
             if ray is not None:
                 xy = (cal.gun_x + ray[0] * 8.0, cal.gun_y + ray[1] * 8.0)
         if xy is not None:
-            return (_clamp01(xy[0] / max(1.0, cal.width_m)), _clamp01(xy[1] / max(1.0, cal.length_m)))
+            return (_clamp01(xy[0] / max(1.0, cal.width_m) + 0.5), _clamp01(xy[1] / max(1.0, cal.length_m) + 0.5))
     return (_clamp01(ru), _clamp01(rv))
 
 
@@ -42,21 +41,14 @@ def apply_trajectory_or_ik(
     venue: VenueConfig,
     now_t: float,
     z_m: float = 0.0,
-    dp_plan: list[TrajectorySample] | None = None,
+    dp_plan: list[object] | None = None,
     dp_frac: float = 0.0,
 ) -> None:
-    """Единое применение DP-траектории или точечного 3D IK с физическим гашением на перебросах."""
+    """Точечный 3D IK с физическим гашением на перебросах ветвей."""
+    _ = (dp_plan, dp_frac)
     pl.target_u = u
     pl.target_v = v
     pl.target_z = z_m
-    if dp_plan and pl.floor_cal is not None and abs(z_m) < 1e-6:
-        smp = dp_plan[min(len(dp_plan) - 1, int((dp_frac % 1.0) * len(dp_plan)))]
-        if smp.blank:
-            fx.hold_blanking(max(0.05, smp.blank_hold_s), now=now_t)
-        else:
-            fx.blanked = False
-        fx.set_aim_u16(smp.pan_raw, smp.tilt_raw)
-        return
 
     sol, _reason, hold_s = pl.aim_uv_ik(
         u, v, venue.front_edge, venue.width_m, venue.depth_m, fx.current_pan, fx.current_tilt, z_m=z_m
@@ -79,35 +71,10 @@ def build_dp_plans_for_points(
     bpm: float,
     size: float = 1.0,
     fan: float = 0.0,
-) -> dict[str, list[TrajectorySample]]:
-    """Предрасчёт глобально оптимальных DP-траекторий для всех откалиброванных приборов группы."""
-    if len(points) < 2 or abs(fan) > 1e-6 or not closed:
-        # Для разомкнутого пинг-понга или индивидуального fan_offset используем покадровый IK,
-        # для замкнутых кривых — точный циклический DP без риска переворота лиры.
-        if len(points) < 2 or abs(fan) > 1e-6:
-            return {}
-    cx = sum(p[0] for p in points) / len(points)
-    cy = sum(p[1] for p in points) / len(points)
-    scaled = [(_clamp01(cx + (u - cx) * size), _clamp01(cy + (v - cy) * size)) for u, v in points]
-    cycle_dur = max(0.4, 240.0 / max(5.0, bpm))
-    plans: dict[str, list[TrajectorySample]] = {}
-    for pl in targets:
-        if pl.floor_cal is None:
-            continue
-        fx = fixtures_map.get(pl.id)
-        floor_pts = [pl.floor_cal.uv_to_floor_xy(u, v) for u, v in scaled]
-        plan = plan_floor_trajectory(
-            pl.floor_cal,
-            floor_pts,
-            max_step_m=0.08,
-            closed=closed,
-            start_pan_raw=fx.current_pan if fx is not None else None,
-            start_tilt_raw=fx.current_tilt if fx is not None else None,
-            total_duration_s=cycle_dur,
-        )
-        if plan:
-            plans[pl.id] = plan
-    return plans
+) -> dict[str, list[object]]:
+    """Заглушка совместимости: покадровый аналитический IK решает ближайшую ветвь напрямую."""
+    _ = (targets, fixtures_map, points, closed, bpm, size, fan)
+    return {}
 
 
 @dataclass

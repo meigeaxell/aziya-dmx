@@ -4,7 +4,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from core.floor_calibration import FLOOR_LENGTH_M, FLOOR_WIDTH_M, FloorCalibrationModel
+from core.calibration import FLOOR_LENGTH_M, FLOOR_WIDTH_M, FixtureCalibration
 from models.fixture import U16_CENTER, U16_MAX, Fixture, FixtureProfile
 
 COLOR_HEX: dict[str, str] = {
@@ -49,8 +49,8 @@ class FixturePlacement:
     target_v: float = 0.5
     target_z: float = 0.0
     beam_hex: str = "#5ac8fa"
-    floor_cal: FloorCalibrationModel | None = None
-    previous_floor_cal: FloorCalibrationModel | None = None
+    floor_cal: FixtureCalibration | None = None
+    previous_floor_cal: FixtureCalibration | None = None
 
     def effective_height_m(self) -> float:
         if self.z_m is not None and self.z_m > 0.05:
@@ -59,11 +59,12 @@ class FixturePlacement:
             return float(self.floor_cal.gun_h)
         return 8.5 if self.mount == "truss" else 1.5
 
-    def apply_floor_calibration(self, model: FloorCalibrationModel) -> None:
+    def apply_floor_calibration(self, model: FixtureCalibration) -> None:
         if self.floor_cal is not None:
             self.previous_floor_cal = self.floor_cal
         self.floor_cal = model
         self.z_m = float(model.gun_h)
+        self.mount = model.mount
 
     def rollback_floor_calibration(self) -> bool:
         if self.previous_floor_cal is None:
@@ -99,7 +100,7 @@ class FixturePlacement:
         """Решает (u, v, z_m) -> проверенные (pan_raw, tilt_raw), возвращая (raw_pair | None, reason, blank_hold_s)."""
         if self.floor_cal is not None:
             cal = self.floor_cal
-            x, y = cal.uv_to_floor_xy(u, v)
+            x, y = cal.uv_to_centered_xy(u, v)
             cand, reason = cal.solve_ik(x, y, prev_pan_raw=prev_pan, prev_tilt_raw=prev_tilt, z=z_m)
             if cand is None:
                 return (None, reason, 0.0)
@@ -185,9 +186,9 @@ class FixturePlacement:
             target_u=float(raw.get("target_u", 0.5)),
             target_v=float(raw.get("target_v", 0.5)),
             beam_hex=str(raw.get("beam_hex", "#5ac8fa")),
-            floor_cal=FloorCalibrationModel.from_dict(raw["floor_cal"]) if isinstance(raw.get("floor_cal"), dict) else None,  # type: ignore[arg-type]
+            floor_cal=FixtureCalibration.from_dict(raw["floor_cal"]) if isinstance(raw.get("floor_cal"), dict) else None,  # type: ignore[arg-type]
             previous_floor_cal=(
-                FloorCalibrationModel.from_dict(raw["previous_floor_cal"])
+                FixtureCalibration.from_dict(raw["previous_floor_cal"])
                 if isinstance(raw.get("previous_floor_cal"), dict)
                 else None
             ),  # type: ignore[arg-type]

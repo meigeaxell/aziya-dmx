@@ -94,9 +94,12 @@ class CalibrationMotionShowTests(unittest.TestCase):
             self.assertAlmostEqual(venue.fixtures[0].target_u, 0.2, places=3)
             self.assertAlmostEqual(venue.fixtures[0].target_z, 3.0, places=3)
 
-            # Saved closed chase builds DP plans inside CuePlayer
+            # Saved closed chase smoothly updates fixture targets through per-frame IK
             player.trigger(reloaded.cues[1], venue, win.canvas.stage_scene.fixtures_map, now_t=20.0)
-            self.assertGreater(len(player._chase_dp_plans), 0)
+            player.update(venue, win.canvas.stage_scene.fixtures_map, now_t=20.25)
+            u_start = venue.fixtures[0].target_u
+            player.update(venue, win.canvas.stage_scene.fixtures_map, now_t=20.75)
+            self.assertNotAlmostEqual(venue.fixtures[0].target_u, u_start, places=3)
 
             # Export standalone Python script and execute it end-to-end
             script_path = export_standalone_script(

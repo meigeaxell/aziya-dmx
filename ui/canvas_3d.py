@@ -124,10 +124,10 @@ class Stage3DWidget(QWidget):
         for pl in self.venue.fixtures:
             fc = pl.floor_cal
             if fc is not None:
-                x0 = min(x0, fc.gun_x - 0.8)
-                x1 = max(x1, fc.gun_x + 0.8)
-                y0 = min(y0, fc.gun_y - 0.8)
-                y1 = max(y1, fc.gun_y + 0.8)
+                x0 = min(x0, fc.stage_gun_x - 0.8)
+                x1 = max(x1, fc.stage_gun_x + 0.8)
+                y0 = min(y0, fc.stage_gun_y - 0.8)
+                y1 = max(y1, fc.stage_gun_y + 0.8)
                 z1 = max(z1, pl.effective_height_m() + 0.6)
             else:
                 z1 = max(z1, pl.effective_height_m() + 0.6)
@@ -259,7 +259,7 @@ class Stage3DWidget(QWidget):
 
         if pl.floor_cal is not None:
             fc = pl.floor_cal
-            pos = (fc.gun_x, fc.gun_y, max(0.3, pl.effective_height_m()))
+            pos = (fc.stage_gun_x, fc.stage_gun_y, max(0.3, pl.effective_height_m()))
             if fx is not None:
                 ray = fc.forward_ray(fx.current_pan, fx.current_tilt)
                 if ray is not None:

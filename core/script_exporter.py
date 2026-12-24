@@ -43,48 +43,55 @@ def solve_floor_ik(fx_cfg: dict, u: float, v: float, prev_pan: float, prev_tilt:
 
     if fc.get("gun_h", 0.0) <= 0.0:
         return prev_pan, prev_tilt, True
-    x, y = cu * fc["width_m"], cv * fc["length_m"]
+    x, y = (cu - 0.5) * fc["width_m"], (cv - 0.5) * fc["length_m"]
     vx, vy, vz = x - fc["gun_x"], y - fc["gun_y"], z_m - fc["gun_h"]
-    if math.sqrt(vx * vx + vy * vy + vz * vz) < 1e-6:
+    v_len = math.sqrt(vx * vx + vy * vy + vz * vz)
+    if v_len < 1e-6:
         return prev_pan, prev_tilt, True
-    p0 = math.degrees(math.atan2(vx, vy))
-    t0 = math.degrees(math.atan2(vz, math.hypot(vx, vy)))
-    p_den = fc["sign_pan"] * fc["pan_range_deg"] * fc["k_pan"]
-    t_den = fc["sign_tilt"] * fc["tilt_range_deg"] * fc["k_tilt"]
+    p_den = fc["sign_pan"] * fc["pan_range_deg"]
+    t_den = fc["sign_tilt"] * fc["tilt_range_deg"]
     if abs(p_den) < 1e-9 or abs(t_den) < 1e-9:
         return prev_pan, prev_tilt, True
-    p_off = fc.get("pan_offset_deg", 0.0)
-    t_off = fc["tilt_off_deg"]
+
+    p_zero = fc.get("landmark_deg", 0.0) + fc.get("pan_fine_deg", 0.0)
+    t_vert = fc.get("tilt_vertical_raw", 32768.0)
+    s_z = -1.0 if fc.get("mount", "truss") == "truss" else 1.0
+    cos_a = max(-1.0, min(1.0, (s_z * vz) / v_len))
+    alpha0 = math.degrees(math.acos(cos_a))
+    phi0 = math.degrees(math.atan2(vy, vx))
+
     p_min, p_max = fc.get("pan_raw_min", 0.0), fc.get("pan_raw_max", 65535.0)
     t_min, t_max = fc.get("tilt_raw_min", 0.0), fc.get("tilt_raw_max", 65535.0)
 
-    prev_p_deg = p_off + (prev_pan / 65535.0) * p_den
-    prev_t_deg = t_off + (prev_tilt / 65535.0) * t_den
-    p_lo, p_hi = min(p_off, p_off + p_den) - 1.0, max(p_off, p_off + p_den) + 1.0
-    t_lo, t_hi = min(t_off, t_off + t_den) - 1.0, max(t_off, t_off + t_den) + 1.0
+    prev_p_deg = p_zero + (prev_pan / 65535.0) * p_den
+    prev_a_deg = ((prev_tilt - t_vert) / 65535.0) * t_den
+    p_lo, p_hi = min(p_zero, p_zero + p_den) - 1.0, max(p_zero, p_zero + p_den) + 1.0
+    a_start = ((0.0 - t_vert) / 65535.0) * t_den
+    a_end = ((65535.0 - t_vert) / 65535.0) * t_den
+    a_lo, a_hi = min(a_start, a_end) - 1.0, max(a_start, a_end) + 1.0
 
     best = None
     best_cost = 1e18
-    for pb, tb in ((p0, t0), (p0 + 180.0, -180.0 - t0)):
-        for tt in range(math.ceil((t_lo - tb) / 360.0), math.floor((t_hi - tb) / 360.0) + 1):
-            t_deg = tb + 360.0 * tt
-            tr = ((t_deg - t_off) / t_den) * 65535.0
+    for pb, ab in ((phi0, alpha0), (phi0 + 180.0, -alpha0)):
+        for at in range(math.ceil((a_lo - ab) / 360.0), math.floor((a_hi - ab) / 360.0) + 1):
+            a_deg = ab + 360.0 * at
+            tr = t_vert + (a_deg / t_den) * 65535.0
             if not (t_min <= tr <= t_max):
                 continue
             for pt in range(math.ceil((p_lo - pb) / 360.0), math.floor((p_hi - pb) / 360.0) + 1):
                 p_deg = pb + 360.0 * pt
-                pr = ((p_deg - p_off) / p_den) * 65535.0
+                pr = ((p_deg - p_zero) / p_den) * 65535.0
                 if not (p_min <= pr <= p_max):
                     continue
                 margin = min(pr - p_min, p_max - pr, tr - t_min, t_max - tr)
                 lim_pen = 4.0 * max(0.0, 1.0 - margin / 1500.0)
-                cost = 1.5 * abs(p_deg - prev_p_deg) + abs(t_deg - prev_t_deg) + lim_pen
+                cost = 1.5 * abs(p_deg - prev_p_deg) + abs(a_deg - prev_a_deg) + lim_pen
                 if cost < best_cost:
                     best_cost = cost
-                    best = (pr, tr, p_deg, t_deg)
+                    best = (pr, tr, p_deg, a_deg)
     if best is None:
         return prev_pan, prev_tilt, True
-    jump = abs(best[2] - prev_p_deg) > 95.0 or abs(best[3] - prev_t_deg) > 75.0
+    jump = abs(best[2] - prev_p_deg) > 95.0 or abs(best[3] - prev_a_deg) > 75.0
     return best[0], best[1], jump
 
 
