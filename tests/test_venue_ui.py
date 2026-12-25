@@ -187,8 +187,15 @@ class VenueAndUITests(unittest.TestCase):
             floor_pl = win.venue.fixtures[0]
             self.assertEqual(truss_pl.mount, "truss")
             self.assertEqual(floor_pl.mount, "floor")
-            self.assertNotEqual(truss_pl.aim_uv_to_u16(0.2, 0.8, "top"), truss_pl.aim_uv_to_u16(0.2, 0.8, "bottom"))
-            self.assertEqual(floor_pl.aim_uv_to_u16(0.2, 0.8, "top"), floor_pl.aim_uv_to_u16(0.2, 0.8, "bottom"))
+            uncal_truss = type(truss_pl).from_dict(truss_pl.to_dict())
+            uncal_truss.floor_cal = None
+            uncal_floor = type(floor_pl).from_dict(floor_pl.to_dict())
+            uncal_floor.floor_cal = None
+            self.assertNotEqual(uncal_truss.aim_uv_to_u16(0.2, 0.8, "top"), uncal_truss.aim_uv_to_u16(0.2, 0.8, "bottom"))
+            self.assertEqual(uncal_floor.aim_uv_to_u16(0.2, 0.8, "top"), uncal_floor.aim_uv_to_u16(0.2, 0.8, "bottom"))
+            if truss_pl.floor_cal is not None:
+                # Calibrated fixtures use physical 3D IK, independent of stage_orientation label
+                self.assertEqual(truss_pl.aim_uv_to_u16(0.2, 0.8, "top"), truss_pl.aim_uv_to_u16(0.2, 0.8, "bottom"))
 
             win._save_venue()
             self.assertTrue(venue_file.is_file())
